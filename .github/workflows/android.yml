@@ -15,16 +15,20 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - name: Clear runner disk space
-        uses: jlumbroso/free-disk-space@v1.3.1
+      - name: Show runner disk space
+        run: df -h
       - name: Check Unity build credentials are configured
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         run: |
-          if [ -z "$UNITY_LICENSE" ] && { [ -z "$UNITY_EMAIL" ] || [ -z "$UNITY_PASSWORD" ]; }; then
-            echo "::error::Configure UNITY_LICENSE or UNITY_EMAIL and UNITY_PASSWORD as GitHub Actions secrets before building."
+          if [ -n "$UNITY_LICENSE" ] && [ -n "$UNITY_EMAIL" ] && [ -n "$UNITY_PASSWORD" ]; then
+            echo "Unity Personal license secrets are present; values will not be printed."
+          elif [ -n "$UNITY_EMAIL" ] && [ -n "$UNITY_PASSWORD" ]; then
+            echo "Unity account secrets are present; values will not be printed."
+          else
+            echo "::error::Configure UNITY_LICENSE, UNITY_EMAIL, and UNITY_PASSWORD as GitHub Actions secrets before building."
             exit 1
           fi
       - name: Build Android APK
