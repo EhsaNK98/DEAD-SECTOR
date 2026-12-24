@@ -47,6 +47,10 @@ GitHub CLI authentication and repository access work. GitHub Actions can provide
 - Device launch, offline behavior, FPS, thermals, battery use, and installation must remain unverified until tested on a real Android device.
 - Source validation and CI configuration can still be prepared and checked independently.
 
+## CI outcome update — 2026-12-24
+
+The remote GameCI Unity build subsequently succeeded as run `51652092057`, and the resulting APK passed CI archive/signature checks before being uploaded to the `android-vertical-slice` GitHub release. This does not change the local tooling limitation or establish device installation, offline play, production signing, or performance results. See [the development report](DEVELOPMENT_REPORT.md) for the artifact and verification details.
+
 ## Initial technical decision
 
 Initialize a modular Unity 6 project at the repository root. Use project-owned procedural geometry, materials, audio, and interface elements for the first playable slice so the repository does not depend on third-party asset licensing. Keep gameplay, persistence, rendering, input, audio, and UI separated into maintainable scripts.

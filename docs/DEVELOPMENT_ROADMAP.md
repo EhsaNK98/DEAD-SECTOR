@@ -5,9 +5,9 @@
 - [x] Inspect repository, remotes, branch, and existing files.
 - [x] Review high-level STLK gameplay reference without copying protected content.
 - [x] Record technology, tooling, licensing, and testing constraints.
-- [ ] Initialize Unity 6 / URP project structure and English-only application shell.
+- [x] Initialize Unity 6 / URP project structure and English-only application shell.
 - [ ] Establish procedural isometric world, camera, touch input, and player movement.
-- [ ] Add a compilable Android build path and automated source checks.
+- [x] Add a compilable Android build path and automated source checks.
 
 ## Phase 2 — Playable vertical slice
 
@@ -37,12 +37,13 @@
 - [ ] Test launch, menus, movement, combat, AI, loot, inventory, extraction, hideout, crafting, and save/load.
 - [ ] Test with Wi-Fi and mobile data disabled.
 - [ ] Install and test on a real Android device; record actual device, Android version, FPS, memory, thermals, and battery results.
-- [ ] Produce a signed installable APK only after a successful build and verification; document filename, size, checksum, and installation steps.
-- [ ] Publish an honest final development report separating implemented features from remaining work.
+- [x] Build and signature-check a CI development APK; document its filename, size, checksum, and installation steps.
+- [ ] Install and launch the APK on a real device and complete the functional/offline test matrix.
+- [x] Publish an honest development report separating implemented features from remaining work.
 
 ## Source checkpoint — 2026-12-24
 
-The initial vertical-slice source is present, including the bootstrap scene, procedural world, movement/combat scripts, enemy states, inventory, extraction, hideout, audio, UI, and local save system. The checkboxes above remain verification gates: Unity compilation, runtime testing, Android packaging, and device validation have not been completed.
+The initial vertical-slice source is present, including the bootstrap scene, procedural world, movement/combat scripts, enemy states, inventory, extraction, hideout, audio, UI, and local save system. CI run `51652092057` successfully compiled the Unity Android build and produced an APK; publication run `51654603310` verified its archive/signature and uploaded the release asset. Runtime testing, device validation, offline testing, and performance measurement remain incomplete. See [the development report](DEVELOPMENT_REPORT.md) for exact artifact details.
 
 ## Delivery status rule
 
