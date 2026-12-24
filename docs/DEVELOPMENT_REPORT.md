@@ -30,7 +30,6 @@ The published APK was built from the commit above. Later commits changed CI publ
 | SHA-256 | `12dac3588e461a61485b218f9e320ea0996f01f551972725c04304baeef254d1` |
 | Direct download | https://github.com/EhsaNK98/DEAD-SECTOR/releases/download/android-vertical-slice/DEAD-SECTOR.apk |
 | Release page | https://github.com/EhsaNK98/DEAD-SECTOR/releases/tag/android-vertical-slice |
-| GitHub asset ID | `936415393` |
 
 GitHub's release API reports the asset as uploaded. The APK passed ZIP integrity and `apksigner verify --verbose` checks in CI before upload. This sandbox could not follow GitHub's storage-CDN redirect to download and compare the bytes locally. The APK is a CI-built development artifact; its certificate identity and production-release signing configuration have not been audited.
 
@@ -43,7 +42,7 @@ GitHub's release API reports the asset as uploaded. The APK passed ZIP integrity
 | GitHub Actions Android build `51652092057` | Succeeded in 13m9s |
 | APK archive integrity | Passed in CI |
 | APK signature verification | Passed in CI with `apksigner verify --verbose` |
-| APK publication run `51654603310` | Succeeded |
+| APK publication run `51654881283` | Succeeded with the final cleaned workflow |
 | Release asset upload | Confirmed by GitHub release API |
 | Direct download from this sandbox | Blocked by storage-CDN network policy |
 | Device installation/launch | Not tested |

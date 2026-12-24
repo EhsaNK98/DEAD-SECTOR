@@ -9,9 +9,9 @@ Test date: 2026-12-24
 - Local Tree-sitter C# parse over all runtime/editor scripts: no syntax errors reported. This is not semantic compilation against Unity assemblies.
 - Source review for selected online API references: no matches in runtime scripts.
 - GitHub Actions Android build run `51652092057`: succeeded in 13m9s on commit `be1c878ced21df966da0a95a8ea3efd9c9046563`; Unity produced and uploaded `DEAD-SECTOR-Android-APK`.
-- APK publication run `51654603310`: succeeded after downloading the existing artifact in CI.
+- APK publication run `51654881283`: succeeded with the final cleaned workflow after downloading the existing artifact in CI.
 - CI APK checks: ZIP integrity passed and `apksigner verify --verbose` passed before the release upload.
-- GitHub release API confirms `DEAD-SECTOR.apk` is uploaded as asset `936415393`, size 40,562,923 bytes, with SHA-256 digest `12dac3588e461a61485b218f9e320ea0996f01f551972725c04304baeef254d1`.
+- GitHub release API confirms `DEAD-SECTOR.apk` is uploaded, size 40,562,923 bytes, with SHA-256 digest `12dac3588e461a61485b218f9e320ea0996f01f551972725c04304baeef254d1`.
 
 The sandbox could not follow GitHub's storage-CDN redirect to compare a locally downloaded copy. This does not negate the CI archive/signature result, but it is not a local download or installation test.
 
