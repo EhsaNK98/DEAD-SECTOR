@@ -1,0 +1,52 @@
+# Unity generated files
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+[Uu]ser[Ll]ogs/
+[Mm]emoryCaptures/
+[Cc]rashes/
+[Yy]ieldBuild/
+*.csproj
+*.sln
+*.sln.DotSettings
+*.userprefs
+*.pidb
+*.mdb
+*.opendb
+*.apk
+*.aab
+*.dSYM/
+*.stacktrace
+*.svclog
+*.unityproxy
+*.unitypackage
+*.meta.xml
+
+# Editor and OS files
+.DS_Store
+Thumbs.db
+*.swp
+*.tmp
+*.log
+
+# Local credentials and signing material
+*.keystore
+*.jks
+*.p12
+*.pfx
+.env
+.secrets/
+
+# Local Android and Unity settings
+local.properties
+UserSettings/
+ProjectSettings/ProjectSettings.asset.backup
+
+# Test and profiling output
+TestResults/
+profiling/
+*.profraw
+*.trace
