@@ -60,11 +60,11 @@ jobs:
           RELEASE_TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
-          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" $APK_PATH --clobber
-          else
-            gh release create "$RELEASE_TAG" $APK_PATH \
+          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" \
               --title "DEAD-SECTOR Android vertical slice" \
-              --notes "CI-built Android APK. Source commit: ${GITHUB_SHA}. Archive integrity and APK signature verification passed in CI. Device installation, gameplay, offline behavior, and performance remain unverified."
+              --notes "CI-built Android APK. Archive integrity and APK signature verification passed in CI. Device installation, gameplay, offline behavior, and performance remain unverified."
           fi
-          gh release view "$RELEASE_TAG" --json tagName,url,assets --jq '{tag:.tagName,url:.url,assets:[.assets[]|{name,size,contentType,downloadUrl:.url}]}'
+          gh release upload "$RELEASE_TAG" $APK_PATH --clobber
+          gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${RELEASE_TAG}" \
+            --jq '{tag:.tag_name,url:.html_url,assets:[.assets[]|{name,size,downloadUrl:.browser_download_url}]}'
