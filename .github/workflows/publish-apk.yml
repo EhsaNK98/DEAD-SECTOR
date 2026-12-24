@@ -61,6 +61,7 @@ jobs:
         run: |
           set -uo pipefail
           publish_output=$(
+            set -e
             if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
               gh release create "$RELEASE_TAG" \
                 --title "DEAD-SECTOR Android vertical slice" \
