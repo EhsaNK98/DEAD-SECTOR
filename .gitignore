@@ -50,3 +50,6 @@ TestResults/
 profiling/
 *.profraw
 *.trace
+
+__pycache__/
+*.pyc
