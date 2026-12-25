@@ -6,7 +6,7 @@ on:
       run_id:
         description: Emulator diagnosis run containing DEAD-SECTOR-Emulator-Diagnostics
         required: true
-        default: '51706225970'
+        default: '51707217817'
         type: string
   push:
     paths:
@@ -33,36 +33,82 @@ jobs:
       - name: Emit bounded startup report
         run: |
           python3 - <<'PY'
+          import json
           import pathlib
+          import re
           import subprocess
 
           root = pathlib.Path('diagnostics')
+          package = 'com.deadsector.game'
+
+          def read(name):
+              path = root / name
+              return path.read_text(errors='replace') if path.exists() else ''
+
           def escape(value):
               value = value.replace('\x1b', '').replace('\x00', '')
               return value.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
 
-          report = []
+          def emit(title, value):
+              # Keep each annotation intact; GitHub truncates large annotations.
+              value = value.strip()
+              if len(value) > 1800:
+                  value = value[:850] + '\n... truncated ...\n' + value[-850:]
+              print('::warning title=' + escape(title) + '::' + escape(value))
+
+          def bounded_lines(lines, limit=1700):
+              lines = [line[:240] for line in lines if line.strip()]
+              value = '\n'.join(lines)
+              if len(value) <= limit:
+                  return value
+              return '\n'.join(lines[:7]) + '\n... truncated ...\n' + '\n'.join(lines[-7:])
+
+          inventory = read('apk-native-contents.txt')
+          inventory_lines = [line for line in inventory.splitlines() if line.startswith(('lib/', 'classes', 'assets/bin/'))]
+          device = read('device-abi.txt').strip()
+          package_text = read('package.txt')
+          dexopt = [line.strip() for line in package_text.splitlines() if any(term in line for term in ('primary-abi', 'x86_64:', 'arm64-v8a:', 'armeabi-v7a:'))]
+          emit('APK and device ABI', bounded_lines([
+              'APK native entries:', *(inventory_lines or ['(none captured)']),
+              'Device ABI:', device or '(none captured)',
+              'Package dexopt:', *(dexopt or ['(none captured)']),
+              'Package path:', read('package-path.txt').strip(),
+          ]))
+
+          processes = read('processes.txt').splitlines()
+          pid = next((line.split()[1] for line in processes if line.split() and line.split()[-1] == package), '')
+          app_lines = []
+          other_lines = []
+          for line in read('logcat.txt').splitlines():
+              lower = line.lower()
+              if pid and re.search(r'\s' + re.escape(pid) + r'\s', line):
+                  app_lines.append(line)
+              elif any(term in lower for term in ('unity', 'androidruntime', 'fatal exception', 'sigsegv', 'dlopen', 'unsatisfiedlinkerror', 'gfx api', 'vulkan', 'gles', 'egl')):
+                  other_lines.append(line)
+          emit('App and Unity Logcat', bounded_lines([
+              'App PID:', pid or '(not found)',
+              'App process lines:', *(app_lines[-18:] or ['(none captured)']),
+              'Unity/native error lines:', *(other_lines[-18:] or ['(none captured)']),
+          ]))
+
           png = root / 'startup.png'
           if png.exists():
               result = subprocess.run(['python3', 'tools/png_stats.py', str(png), '--ascii'], capture_output=True, text=True)
-              report.append('--- screenshot ---\n' + (result.stdout or result.stderr))
-          log_path = root / 'logcat.txt'
-          if log_path.exists():
-              lines = log_path.read_text(errors='replace').splitlines()
-              targeted = [line for line in lines if any(term in line.lower() for term in (
-                  'com.deadsector', 'unity', 'androidruntime', 'fatal exception',
-                  'gfx', 'urp', 'shader'))]
-              report.append('--- targeted logcat ---\n' + '\n'.join(line[:300] for line in targeted[-50:]))
-          for name in ('launch.txt', 'resolved-activity.txt', 'activity.txt'):
-              path = root / name
-              if not path.exists():
-                  continue
-              lines = path.read_text(errors='replace').splitlines()
-              selected = [line for line in lines if any(term in line.lower() for term in (
-                  'com.deadsector', 'unity', 'topresumedactivity', 'mcurrentfocus',
-                  'mfocusedapp', 'status:', 'starting:', 'error', 'exception'))]
-              report.append('--- ' + name + ' ---\n' + '\n'.join(line[:300] for line in selected[-15:]))
-          message = '\n'.join(report)
-          for start in range(0, len(message), 2000):
-              print('::warning::' + escape(message[start:start + 2000]))
+              if result.returncode == 0:
+                  data = json.loads(result.stdout)
+                  art = data.pop('ascii_art', [])
+                  # Sixteen full-width rows fit in one annotation while retaining the layout.
+                  indices = [round(i * (len(art) - 1) / 15) for i in range(16)] if art else []
+                  preview = '\n'.join(art[index] for index in indices)
+                  emit('Screenshot preview', json.dumps(data, sort_keys=True) + '\n' + preview)
+              else:
+                  emit('Screenshot error', result.stderr or result.stdout)
+
+          launch_lines = []
+          for name in ('launch.txt', 'resolved-activity.txt', 'activity.txt', 'window.txt'):
+              for line in read(name).splitlines():
+                  lower = line.lower()
+                  if any(term in lower for term in ('com.deadsector', 'unityplayeractivity', 'status:', 'starting:', 'displayed ', 'topresumedactivity', 'mcurrentfocus', 'mfocusedapp', 'visibleactivityprocess')):
+                      launch_lines.append(name + ': ' + line)
+          emit('Launch and window state', bounded_lines(launch_lines[-24:]))
           PY
