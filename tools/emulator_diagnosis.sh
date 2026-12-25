@@ -48,6 +48,12 @@ trap 'capture_diagnostics' EXIT
 
 if [ -n "$APK" ]; then
     unzip -Z1 "$APK" 2>/dev/null | grep -E '^(lib/|classes[0-9]*\.dex$|assets/bin/)' > "$OUT_DIR/apk-native-contents.txt" || true
+    for required_library in lib/arm64-v8a/libunity.so lib/x86_64/libunity.so; do
+        if ! grep -Fqx "$required_library" "$OUT_DIR/apk-native-contents.txt"; then
+            echo "::error::APK is missing $required_library; emulator ABI check failed"
+            STATUS=1
+        fi
+    done
 fi
 
 emit_annotations() {
