@@ -42,28 +42,27 @@ jobs:
               return value.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
 
           report = []
+          png = root / 'startup.png'
+          if png.exists():
+              result = subprocess.run(['python3', 'tools/png_stats.py', str(png), '--ascii'], capture_output=True, text=True)
+              report.append('--- screenshot ---\n' + (result.stdout or result.stderr))
           log_path = root / 'logcat.txt'
           if log_path.exists():
               lines = log_path.read_text(errors='replace').splitlines()
               targeted = [line for line in lines if any(term in line.lower() for term in (
                   'com.deadsector', 'unity', 'androidruntime', 'fatal exception',
                   'gfx', 'urp', 'shader'))]
-              report.append('--- logcat head ---\n' + '\n'.join(lines[:25]))
-              report.append('--- logcat tail ---\n' + '\n'.join(lines[-80:]))
-              report.append('--- targeted logcat ---\n' + '\n'.join(targeted[-100:]))
-          for name in ('launch.txt', 'resolved-activity.txt', 'activity.txt', 'window.txt', 'processes.txt'):
+              report.append('--- targeted logcat ---\n' + '\n'.join(line[:300] for line in targeted[-50:]))
+          for name in ('launch.txt', 'resolved-activity.txt', 'activity.txt'):
               path = root / name
-              if path.exists():
-                  lines = path.read_text(errors='replace').splitlines()
-                  selected = [line for line in lines if any(term in line.lower() for term in (
-                      'com.deadsector', 'unity', 'topresumedactivity', 'mcurrentfocus',
-                      'mfocusedapp', 'status:', 'starting:', 'error', 'exception'))]
-                  report.append('--- ' + name + ' ---\n' + '\n'.join(selected[-80:]))
-          png = root / 'startup.png'
-          if png.exists():
-              result = subprocess.run(['python3', 'tools/png_stats.py', str(png), '--ascii'], capture_output=True, text=True)
-              report.append('--- screenshot ---\n' + (result.stdout or result.stderr))
+              if not path.exists():
+                  continue
+              lines = path.read_text(errors='replace').splitlines()
+              selected = [line for line in lines if any(term in line.lower() for term in (
+                  'com.deadsector', 'unity', 'topresumedactivity', 'mcurrentfocus',
+                  'mfocusedapp', 'status:', 'starting:', 'error', 'exception'))]
+              report.append('--- ' + name + ' ---\n' + '\n'.join(line[:300] for line in selected[-15:]))
           message = '\n'.join(report)
-          for start in range(0, len(message), 2500):
-              print('::warning::' + escape(message[start:start + 2500]))
+          for start in range(0, len(message), 2000):
+              print('::warning::' + escape(message[start:start + 2000]))
           PY
