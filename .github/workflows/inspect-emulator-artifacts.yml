@@ -109,6 +109,8 @@ jobs:
               'NullReferenceException', 'Missing', 'Shader', 'URP', 'Awake', 'Load profile',
               'Main menu', 'gameplay initialization', 'camera initialization', 'UI initialization'))]
           emit('Exact Unity startup markers', bounded_lines(startup_markers, limit=1800))
+          unity_engine_lines = [line for line in log_lines if re.search(r'\b[IDEWV]\s+Unity\s*:', line) or 'IL2CPP' in line]
+          emit('Unity engine lines', bounded_lines(unity_engine_lines, limit=1800))
           app_process_lines = [line for line in app_lines if not any(term in line for term in (
               'EGL_emulation', 'nativeloader', 'GraphicsEnvironment', 'audit('))]
           emit('App process startup lines', bounded_lines(app_process_lines[:20], limit=1800))
@@ -153,7 +155,7 @@ jobs:
               emit('Fullscreen dialog OCR', dialog_ocr.stdout or dialog_ocr.stderr or '(no text recognized)')
 
           launch_lines = []
-          for name in ('launch.txt', 'resolved-activity.txt', 'activity.txt', 'window.txt'):
+          for name in ('launch.txt', 'resolved-activity.txt', 'dismiss.txt', 'window-before-dismiss.txt', 'window-after-dismiss.txt', 'activity.txt', 'window.txt'):
               for line in read(name).splitlines():
                   lower = line.lower()
                   if any(term in lower for term in ('com.deadsector', 'unityplayeractivity', 'status:', 'starting:', 'displayed ', 'topresumedactivity', 'mcurrentfocus', 'mfocusedapp', 'visibleactivityprocess')):
