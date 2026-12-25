@@ -65,11 +65,18 @@ jobs:
 
           inventory = read('apk-native-contents.txt')
           inventory_lines = [line for line in inventory.splitlines() if line.startswith(('lib/', 'classes', 'assets/bin/'))]
+          library_lines = [line for line in inventory_lines if line.startswith('lib/')]
+          abi_counts = {}
+          for line in library_lines:
+              parts = line.split('/')
+              abi = parts[1] if len(parts) > 2 else '(unknown)'
+              abi_counts[abi] = abi_counts.get(abi, 0) + 1
           device = read('device-abi.txt').strip()
           package_text = read('package.txt')
           dexopt = [line.strip() for line in package_text.splitlines() if any(term in line for term in ('primary-abi', 'x86_64:', 'arm64-v8a:', 'armeabi-v7a:'))]
           emit('APK and device ABI', bounded_lines([
-              'APK native entries:', *(inventory_lines or ['(none captured)']),
+              'APK native library counts:', json.dumps(abi_counts, sort_keys=True),
+              'APK native entries:', *(library_lines or ['(none captured)']),
               'Device ABI:', device or '(none captured)',
               'Package dexopt:', *(dexopt or ['(none captured)']),
               'Package path:', read('package-path.txt').strip(),
@@ -90,6 +97,18 @@ jobs:
               'App process lines:', *(app_lines[-18:] or ['(none captured)']),
               'Unity/native error lines:', *(other_lines[-18:] or ['(none captured)']),
           ]))
+
+          log_lines = read('logcat.txt').splitlines()
+          crash_lines = [line for line in log_lines if any(term in line.lower() for term in (
+              'debug', 'unitymain', 'signal ', 'sigsegv', 'backtrace', 'androidruntime',
+              'fatal exception', 'unsatisfiedlinkerror', 'dlopen', 'libc', 'libunity',
+              'libmain', 'libil2cpp', 'nativeloader', 'wrong elf', 'not found'))]
+          emit('Native crash details', bounded_lines(crash_lines[:24], limit=1800))
+          emit('Native loader details', bounded_lines([
+              line for line in log_lines if any(term in line.lower() for term in (
+                  'nativeloader', 'dlopen', 'libunity', 'libmain', 'libil2cpp',
+                  'wrong elf', 'unsatisfiedlinkerror', 'library not found'))
+          ][-16:], limit=1800))
 
           png = root / 'startup.png'
           if png.exists():
