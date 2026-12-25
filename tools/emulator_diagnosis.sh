@@ -41,16 +41,17 @@ summary = "APK=%s package=%s status=%s screenshot=%s logcat_lines=%d" % (
     apk, package, status, stats, len(lines))
 
 def escape(value):
+    value = value.replace("\x1b", "").replace("\x00", "")
     return value.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
 
-print("::warning title=Android emulator diagnosis::" + escape(summary))
-for line in interesting[-100:]:
-    print("::warning::" + escape(line))
+report = [summary]
 for filename in ("launch.txt", "resolved-activity.txt", "package.txt", "window.txt", "activity.txt", "processes.txt"):
     path = out / filename
     if path.exists():
-        content = path.read_text(errors="replace")[-5000:]
-        print("::warning::DIAG " + filename + " " + escape(content))
+        report.append("--- " + filename + " ---\n" + path.read_text(errors="replace")[-1500:])
+if interesting:
+    report.append("--- targeted logcat ---\n" + "\n".join(interesting[-50:]))
+print("::warning title=Android emulator diagnosis::" + escape("\n".join(report)))
 PY
 }
 
