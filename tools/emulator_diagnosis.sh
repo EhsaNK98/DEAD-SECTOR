@@ -116,6 +116,19 @@ else
         adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$PACKAGE" >> "$OUT_DIR/launch.txt" 2>&1 || true
     fi
     sleep 20
+    # Android 14 can show a fullscreen confirmation over an otherwise working Unity UI.
+    adb shell dumpsys window > "$OUT_DIR/window-before-dismiss.txt" 2>/dev/null || true
+    adb exec-out screencap -p > "$OUT_DIR/startup-with-dialog.png" 2>/dev/null || true
+    if grep -q 'ImmersiveModeConfirmation' "$OUT_DIR/window-before-dismiss.txt"; then
+        adb shell input keyevent KEYCODE_BACK > "$OUT_DIR/dismiss.txt" 2>&1 || true
+        sleep 3
+        adb shell dumpsys window > "$OUT_DIR/window-after-dismiss.txt" 2>/dev/null || true
+        if grep -q 'ImmersiveModeConfirmation' "$OUT_DIR/window-after-dismiss.txt"; then
+            # Fallback for builds where Back does not dismiss the confirmation.
+            adb shell input tap 540 2100 >> "$OUT_DIR/dismiss.txt" 2>&1 || true
+            sleep 2
+        fi
+    fi
     stop_logcat
 fi
 

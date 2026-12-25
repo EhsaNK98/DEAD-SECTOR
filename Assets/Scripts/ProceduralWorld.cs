@@ -14,6 +14,8 @@ namespace DeadSector
         public readonly List<Vector3> enemySpawns = new List<Vector3>();
 
         private readonly Dictionary<string, Material> materialCache = new Dictionary<string, Material>();
+        private Material materialTemplate;
+        private bool materialTemplateLoaded;
         private bool built;
 
         public void Build()
@@ -218,24 +220,19 @@ namespace DeadSector
             Material material;
             if (materialCache.TryGetValue(key, out material))
                 return material;
-            Shader shader = Shader.Find("Universal Render Pipeline/Lit");
-            if (shader == null)
-                shader = Shader.Find("Standard");
-            if (shader == null)
-                shader = Shader.Find("Unlit/Color");
-            if (shader == null)
-            {
-                Debug.LogError("DEAD-SECTOR could not find a supported shader; keeping the primitive default material.");
-                materialCache.Add(key, null);
-                return null;
-            }
             try
             {
-                material = new Material(shader);
+                material = CreateMaterial();
             }
             catch (System.Exception exception)
             {
                 Debug.LogError("DEAD-SECTOR could not create a material: " + exception);
+                materialCache.Add(key, null);
+                return null;
+            }
+            if (material == null)
+            {
+                Debug.LogError("DEAD-SECTOR could not find a supported shader; keeping the primitive default material.");
                 materialCache.Add(key, null);
                 return null;
             }
@@ -254,6 +251,25 @@ namespace DeadSector
             }
             materialCache.Add(key, material);
             return material;
+        }
+
+        private Material CreateMaterial()
+        {
+            if (!materialTemplateLoaded)
+            {
+                // Resources inclusion preserves the shader even when the scene has no serialized renderer.
+                materialTemplate = Resources.Load<Material>("DEAD-SECTOR-Material");
+                materialTemplateLoaded = true;
+            }
+            if (materialTemplate != null)
+                return new Material(materialTemplate);
+
+            Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+            if (shader == null)
+                shader = Shader.Find("Standard");
+            if (shader == null)
+                shader = Shader.Find("Unlit/Color");
+            return shader != null ? new Material(shader) : null;
         }
 
         public void ResetRaid()

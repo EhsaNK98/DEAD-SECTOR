@@ -147,6 +147,10 @@ jobs:
               emit('Screenshot OCR', ocr.stdout or ocr.stderr or '(no text recognized)')
           elif png.exists():
               emit('Screenshot OCR', 'tesseract unavailable')
+          dialog_png = root / 'startup-with-dialog.png'
+          if dialog_png.exists() and shutil.which('tesseract'):
+              dialog_ocr = subprocess.run(['tesseract', str(dialog_png), 'stdout'], capture_output=True, text=True, timeout=30)
+              emit('Fullscreen dialog OCR', dialog_ocr.stdout or dialog_ocr.stderr or '(no text recognized)')
 
           launch_lines = []
           for name in ('launch.txt', 'resolved-activity.txt', 'activity.txt', 'window.txt'):
