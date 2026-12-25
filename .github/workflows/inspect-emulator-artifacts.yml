@@ -45,11 +45,12 @@ jobs:
           log_path = root / 'logcat.txt'
           if log_path.exists():
               lines = log_path.read_text(errors='replace').splitlines()
-              selected = lines[:25] + lines[-100:]
-              selected += [line for line in lines if any(term in line.lower() for term in (
+              targeted = [line for line in lines if any(term in line.lower() for term in (
                   'com.deadsector', 'unity', 'androidruntime', 'fatal exception',
                   'gfx', 'urp', 'shader'))]
-              report.append('--- logcat (head, tail, and targeted lines) ---\n' + '\n'.join(selected[-180:]))
+              report.append('--- logcat head ---\n' + '\n'.join(lines[:25]))
+              report.append('--- logcat tail ---\n' + '\n'.join(lines[-80:]))
+              report.append('--- targeted logcat ---\n' + '\n'.join(targeted[-100:]))
           for name in ('launch.txt', 'resolved-activity.txt', 'activity.txt', 'window.txt', 'processes.txt'):
               path = root / name
               if path.exists():
@@ -62,5 +63,7 @@ jobs:
           if png.exists():
               result = subprocess.run(['python3', 'tools/png_stats.py', str(png)], capture_output=True, text=True)
               report.append('--- screenshot ---\n' + (result.stdout or result.stderr))
-          print('::warning title=Offline emulator artifact report::' + escape('\n'.join(report)))
+          message = '\n'.join(report)
+          for start in range(0, len(message), 2500):
+              print('::warning::' + escape(message[start:start + 2500]))
           PY
