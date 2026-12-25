@@ -161,6 +161,18 @@ if [ -f "$OUT_DIR/logcat.txt" ] && grep -Eqi 'FATAL EXCEPTION|AndroidRuntime.*(E
     echo "::error::Logcat contains a fatal Unity or Android runtime error."
     STATUS=1
 fi
+if [ -f "$OUT_DIR/logcat.txt" ] && ! grep -q 'DEAD-SECTOR startup: Main menu ready' "$OUT_DIR/logcat.txt"; then
+    echo "::error::Unity did not report that the main menu finished initializing."
+    STATUS=1
+fi
+if [ -f "$OUT_DIR/logcat.txt" ] && grep -q 'DEAD-SECTOR could not find a supported shader' "$OUT_DIR/logcat.txt"; then
+    echo "::error::Unity could not preserve/find a runtime shader."
+    STATUS=1
+fi
+if [ -f "$OUT_DIR/logcat.txt" ] && grep -Eq 'F DEBUG.*com\.deadsector\.game|E CRASH.*com\.deadsector\.game' "$OUT_DIR/logcat.txt"; then
+    echo "::error::Logcat contains a Unity native crash."
+    STATUS=1
+fi
 
 # Keep a compact, annotation-visible copy of relevant runtime errors.
 grep -Ei 'unity|androidruntime|fatal exception|deadsector|com\.deadsector|gfx|urp|shader' "$OUT_DIR/logcat.txt" 2>/dev/null | tail -100 > "$OUT_DIR/relevant-logcat.txt" || true
