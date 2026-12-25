@@ -115,11 +115,21 @@ else
     if ! grep -q 'Status: ok' "$OUT_DIR/launch.txt"; then
         adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$PACKAGE" >> "$OUT_DIR/launch.txt" 2>&1 || true
     fi
-    sleep 20
+    # SwiftShader can take longer to compile the first URP shader. Wait for evidence,
+    # not a fixed short delay, and never send Back to an uninitialized/launcher screen.
+    for attempt in $(seq 1 18); do
+        if grep -q 'DEAD-SECTOR startup: Main menu ready' "$OUT_DIR/logcat-live.txt" 2>/dev/null; then
+            break
+        fi
+        if grep -Eq 'F DEBUG.*com\.deadsector\.game|E CRASH.*com\.deadsector\.game' "$OUT_DIR/logcat-live.txt" 2>/dev/null; then
+            break
+        fi
+        sleep 5
+    done
     # Android 14 can show a fullscreen confirmation over an otherwise working Unity UI.
     adb shell dumpsys window > "$OUT_DIR/window-before-dismiss.txt" 2>/dev/null || true
     adb exec-out screencap -p > "$OUT_DIR/startup-with-dialog.png" 2>/dev/null || true
-    if grep -q 'ImmersiveModeConfirmation' "$OUT_DIR/window-before-dismiss.txt"; then
+    if grep -q 'DEAD-SECTOR startup: Main menu ready' "$OUT_DIR/logcat-live.txt" 2>/dev/null && grep -q 'ImmersiveModeConfirmation' "$OUT_DIR/window-before-dismiss.txt"; then
         adb shell input keyevent KEYCODE_BACK > "$OUT_DIR/dismiss.txt" 2>&1 || true
         sleep 3
         adb shell dumpsys window > "$OUT_DIR/window-after-dismiss.txt" 2>/dev/null || true
