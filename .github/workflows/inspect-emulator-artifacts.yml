@@ -30,12 +30,17 @@ jobs:
           name: DEAD-SECTOR-Emulator-Diagnostics
           path: diagnostics
           github-token: ${{ github.token }}
+      - name: Install screenshot OCR
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq tesseract-ocr
       - name: Emit bounded startup report
         run: |
           python3 - <<'PY'
           import json
           import pathlib
           import re
+          import shutil
           import subprocess
 
           root = pathlib.Path('diagnostics')
@@ -99,6 +104,15 @@ jobs:
           ]))
 
           log_lines = read('logcat.txt').splitlines()
+          startup_markers = [line for line in log_lines if any(term in line for term in (
+              'DEAD-SECTOR', 'Unity  :', 'Unity:', 'AndroidRuntime', 'FATAL EXCEPTION',
+              'NullReferenceException', 'Missing', 'Shader', 'URP', 'Awake', 'Load profile',
+              'Main menu', 'gameplay initialization', 'camera initialization', 'UI initialization'))]
+          emit('Exact Unity startup markers', bounded_lines(startup_markers, limit=1800))
+          app_process_lines = [line for line in app_lines if not any(term in line for term in (
+              'EGL_emulation', 'nativeloader', 'GraphicsEnvironment', 'audit('))]
+          emit('App process startup lines', bounded_lines(app_process_lines[:20], limit=1800))
+
           crash_lines = [line for line in log_lines if any(term in line.lower() for term in (
               'debug', 'unitymain', 'signal ', 'sigsegv', 'backtrace', 'androidruntime',
               'fatal exception', 'unsatisfiedlinkerror', 'dlopen', 'libc', 'libunity',
@@ -128,6 +142,11 @@ jobs:
                   emit('Screenshot preview', json.dumps(data, sort_keys=True) + '\n' + preview)
               else:
                   emit('Screenshot error', result.stderr or result.stdout)
+          if png.exists() and shutil.which('tesseract'):
+              ocr = subprocess.run(['tesseract', str(png), 'stdout'], capture_output=True, text=True, timeout=30)
+              emit('Screenshot OCR', ocr.stdout or ocr.stderr or '(no text recognized)')
+          elif png.exists():
+              emit('Screenshot OCR', 'tesseract unavailable')
 
           launch_lines = []
           for name in ('launch.txt', 'resolved-activity.txt', 'activity.txt', 'window.txt'):
