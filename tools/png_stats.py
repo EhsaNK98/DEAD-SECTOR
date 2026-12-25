@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Small dependency-free PNG summary used by the Android emulator smoke test."""
+"""Dependency-free PNG summary and optional ASCII preview for emulator tests."""
 import json
 import struct
 import sys
@@ -16,7 +16,7 @@ def paeth(a, b, c):
     return c
 
 
-def summarize(path):
+def decode(path):
     data = open(path, "rb").read()
     if data[:8] != b"\x89PNG\r\n\x1a\n":
         raise ValueError("not a PNG")
@@ -47,10 +47,8 @@ def summarize(path):
     if len(raw) != (stride + 1) * height:
         raise ValueError("unexpected PNG data length")
     previous = bytearray(stride)
+    rows = []
     cursor = 0
-    nonblack = 0
-    luminance_sum = 0
-    colors = set()
     for _ in range(height):
         filter_type = raw[cursor]
         cursor += 1
@@ -70,7 +68,22 @@ def summarize(path):
                 row[i] = (row[i] + paeth(left, up, upper_left)) & 255
             elif filter_type != 0:
                 raise ValueError("unsupported PNG row filter")
-        for i in range(0, stride, channels):
+        rows.append(row)
+        previous = row
+    return width, height, color_type, channels, rows
+
+
+def summarize(path, include_ascii=False):
+    width, height, color_type, channels, rows = decode(path)
+    grid_width, grid_height = 80, 32
+    grid_sums = [[0] * grid_width for _ in range(grid_height)] if include_ascii else None
+    grid_counts = [[0] * grid_width for _ in range(grid_height)] if include_ascii else None
+    nonblack = 0
+    luminance_sum = 0
+    colors = set()
+    for y, row in enumerate(rows):
+        for x in range(width):
+            i = x * channels
             if color_type in (2, 6):
                 red, green, blue = row[i], row[i + 1], row[i + 2]
             else:
@@ -81,9 +94,13 @@ def summarize(path):
                 nonblack += 1
             if len(colors) < 4096:
                 colors.add((red, green, blue))
-        previous = row
+            if include_ascii:
+                gx = min(grid_width - 1, x * grid_width // width)
+                gy = min(grid_height - 1, y * grid_height // height)
+                grid_sums[gy][gx] += luminance
+                grid_counts[gy][gx] += 1
     pixels = width * height
-    return {
+    result = {
         "width": width,
         "height": height,
         "pixels": pixels,
@@ -92,9 +109,25 @@ def summarize(path):
         "mean_luminance": round(luminance_sum / max(1, pixels), 3),
         "sampled_unique_colors": len(colors),
     }
+    if include_ascii:
+        chars = " .:-=+*#%@"
+        ascii_rows = []
+        for y in range(grid_height):
+            line = []
+            for x in range(grid_width):
+                count = grid_counts[y][x]
+                average = grid_sums[y][x] / count if count else 0
+                index = min(len(chars) - 1, int(average * len(chars) / 256))
+                line.append(chars[index])
+            ascii_rows.append("".join(line))
+        result["ascii_art"] = ascii_rows
+    return result
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        raise SystemExit("usage: png_stats.py screenshot.png")
-    print(json.dumps(summarize(sys.argv[1]), sort_keys=True))
+    args = sys.argv[1:]
+    include_ascii = "--ascii" in args
+    paths = [arg for arg in args if arg != "--ascii"]
+    if len(paths) != 1:
+        raise SystemExit("usage: png_stats.py [--ascii] screenshot.png")
+    print(json.dumps(summarize(paths[0], include_ascii)))
