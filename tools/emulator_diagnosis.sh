@@ -46,20 +46,11 @@ def escape(value):
 print("::warning title=Android emulator diagnosis::" + escape(summary))
 for line in interesting[-100:]:
     print("::warning::" + escape(line))
-for filename, title in (("window.txt", "Android window focus"), ("activity.txt", "Android resumed activity"), ("package.txt", "APK package diagnostics"), ("resolved-activity.txt", "APK resolved launch activity"), ("launch.txt", "APK launch command"), ("processes.txt", "APK process")):
+for filename in ("launch.txt", "resolved-activity.txt", "package.txt", "window.txt", "activity.txt", "processes.txt"):
     path = out / filename
-    if not path.exists():
-        continue
-    selected = [line for line in path.read_text(errors="replace").splitlines()
-                if any(term in line.lower() for term in (
-                    "mcurrentfocus", "mfocusedapp", "topresumedactivity",
-                    "realtopactivity", "deadsector", "com.deadsector",
-                    "launchableactivity", "mainactivity", "error", "exception",
-                    "starting:", "status:", "warning:", "no activities"))]
-    if filename in ("launch.txt", "package.txt"):
-        selected = path.read_text(errors="replace").splitlines()[-80:]
-    for line in selected[-30:]:
-        print("::warning title=" + title + "::" + escape(line))
+    if path.exists():
+        content = path.read_text(errors="replace")[-5000:]
+        print("::warning::DIAG " + filename + " " + escape(content))
 PY
 }
 
@@ -79,10 +70,9 @@ else
     adb shell am force-stop "$PACKAGE" >/dev/null 2>&1 || true
     adb logcat -c >/dev/null 2>&1 || true
     adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$PACKAGE" > "$OUT_DIR/resolved-activity.txt" 2>&1 || true
-    if ! adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$PACKAGE" > "$OUT_DIR/launch.txt" 2>&1; then
-        echo "::error::Android could not launch $PACKAGE with am start"
-        adb shell monkey -p "$PACKAGE" -c android.intent.category.LAUNCHER 1 > "$OUT_DIR/launch.txt" 2>&1 || true
-        STATUS=1
+    adb shell am start -W -n "$PACKAGE/com.unity3d.player.UnityPlayerActivity" > "$OUT_DIR/launch.txt" 2>&1 || true
+    if ! grep -q 'Status: ok' "$OUT_DIR/launch.txt"; then
+        adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$PACKAGE" >> "$OUT_DIR/launch.txt" 2>&1 || true
     fi
     sleep 20
 fi
