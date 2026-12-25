@@ -33,8 +33,8 @@ if stats_path.exists():
 log_path = out / "logcat.txt"
 lines = log_path.read_text(errors="replace").splitlines() if log_path.exists() else []
 interesting = [line for line in lines if any(term in line.lower() for term in (
-    "unity", "androidruntime", "fatal", "exception", "error", "deadsector",
-    "com.deadsector", "graphics", "gfx", "urp", "shader", "camera"))]
+    "unity", "androidruntime", "fatal exception", "deadsector", "com.deadsector",
+    "gfx", "urp", "shader"))]
 summary = "APK=%s package=%s status=%s screenshot=%s logcat_lines=%d" % (
     apk, package, status, stats, len(lines))
 
@@ -42,8 +42,18 @@ def escape(value):
     return value.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
 
 print("::warning title=Android emulator diagnosis::" + escape(summary))
-for line in interesting[-60:]:
+for line in interesting[-100:]:
     print("::warning::" + escape(line))
+for filename, title in (("window.txt", "Android window focus"), ("activity.txt", "Android resumed activity")):
+    path = out / filename
+    if not path.exists():
+        continue
+    selected = [line for line in path.read_text(errors="replace").splitlines()
+                if any(term in line.lower() for term in (
+                    "mcurrentfocus", "mfocusedapp", "topresumedactivity",
+                    "realtopactivity", "deadsector", "com.deadsector"))]
+    for line in selected[-20:]:
+        print("::warning title=" + title + "::" + escape(line))
 PY
 }
 
@@ -101,6 +111,6 @@ if [ -f "$OUT_DIR/logcat.txt" ] && grep -Eqi 'FATAL EXCEPTION|AndroidRuntime.*(E
 fi
 
 # Keep a compact, annotation-visible copy of relevant runtime errors.
-grep -Ei 'unity|androidruntime|fatal|exception|error|deadsector|com\.deadsector|graphics|gfx|urp|shader|camera' "$OUT_DIR/logcat.txt" 2>/dev/null | tail -80 > "$OUT_DIR/relevant-logcat.txt" || true
+grep -Ei 'unity|androidruntime|fatal exception|deadsector|com\.deadsector|gfx|urp|shader' "$OUT_DIR/logcat.txt" 2>/dev/null | tail -100 > "$OUT_DIR/relevant-logcat.txt" || true
 emit_annotations
 exit "$STATUS"
