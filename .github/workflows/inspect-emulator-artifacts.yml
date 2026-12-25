@@ -109,6 +109,12 @@ jobs:
                   'nativeloader', 'dlopen', 'libunity', 'libmain', 'libil2cpp',
                   'wrong elf', 'unsatisfiedlinkerror', 'library not found'))
           ][-16:], limit=1800))
+          unity_crash = [line for line in log_lines if (
+              ' F DEBUG' in line or ' E CRASH' in line or 'UnityMain' in line or
+              'signal ' in line or 'backtrace:' in line or
+              ('com.deadsector.game' in line and 'lib/' in line))]
+          emit('Unity crash header', bounded_lines(unity_crash[:14], limit=1800))
+          emit('Unity crash backtrace', bounded_lines(unity_crash[-18:], limit=1800))
 
           png = root / 'startup.png'
           if png.exists():
