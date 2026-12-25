@@ -114,8 +114,9 @@ namespace DeadSector
             if (bodyCollider != null)
                 Destroy(bodyCollider);
             bodyRenderer = body.GetComponent<Renderer>();
-            if (runtime != null && runtime.World != null)
-                bodyRenderer.material = runtime.World.GetMaterial(baseColor);
+            Material bodyMaterial = runtime != null && runtime.World != null ? runtime.World.GetMaterial(baseColor) : null;
+            if (bodyRenderer != null && bodyMaterial != null)
+                bodyRenderer.sharedMaterial = bodyMaterial;
 
             GameObject head = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             head.name = "Infected Head";
@@ -126,8 +127,9 @@ namespace DeadSector
             if (headCollider != null)
                 Destroy(headCollider);
             Renderer headRenderer = head.GetComponent<Renderer>();
-            if (runtime != null && runtime.World != null)
-                headRenderer.material = runtime.World.GetMaterial(baseColor * 1.15f);
+            Material headMaterial = runtime != null && runtime.World != null ? runtime.World.GetMaterial(baseColor * 1.15f) : null;
+            if (headRenderer != null && headMaterial != null)
+                headRenderer.sharedMaterial = headMaterial;
         }
 
         public void ResetForRaid()

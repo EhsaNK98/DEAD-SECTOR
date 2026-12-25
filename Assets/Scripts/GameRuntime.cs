@@ -39,45 +39,115 @@ namespace DeadSector
         private GameMode settingsReturnMode = GameMode.MainMenu;
         private readonly System.Random lootRandom = new System.Random();
 
+        private void Awake()
+        {
+            Debug.Log("DEAD-SECTOR startup: Awake");
+            // Keep a usable profile and menu available while the remaining systems initialize.
+            Profile = SaveData.CreateDefault();
+            Mode = GameMode.MainMenu;
+            CreateBootstrapObjects();
+        }
+
         private void Start()
         {
-            Profile = SaveSystem.Load();
-            CreateRuntimeObjects();
-            GraphicsController.Apply(Profile.graphics);
+            Debug.Log("DEAD-SECTOR startup: Load profile");
+            Debug.Log("DEAD-SECTOR startup: Graphics " + SystemInfo.graphicsDeviceType + " / " + SystemInfo.graphicsDeviceName + " / " + SystemInfo.graphicsDeviceVersion);
+            try
+            {
+                Profile = SaveSystem.Load();
+            }
+            catch (System.Exception exception)
+            {
+                Debug.LogError("DEAD-SECTOR profile load failed: " + exception);
+                Profile = SaveData.CreateDefault();
+            }
+            if (Profile == null)
+                Profile = SaveData.CreateDefault();
+
+            // The menu and camera must exist even if a later gameplay system fails.
+            CreateBootstrapObjects();
+            try
+            {
+                CreateGameplayObjects();
+            }
+            catch (System.Exception exception)
+            {
+                Debug.LogError("DEAD-SECTOR gameplay initialization failed: " + exception);
+                if (UI != null)
+                    UI.ShowNotification("Gameplay initialization failed. The main menu is still available.");
+            }
+            try
+            {
+                GraphicsController.Apply(Profile.graphics);
+            }
+            catch (System.Exception exception)
+            {
+                Debug.LogError("DEAD-SECTOR graphics initialization failed: " + exception);
+            }
             ShowMainMenu();
             if (!string.IsNullOrEmpty(SaveSystem.LastError) && UI != null)
                 UI.ShowNotification(SaveSystem.LastError);
+            Debug.Log("DEAD-SECTOR startup: Main menu ready");
         }
 
-        private void CreateRuntimeObjects()
+        private void CreateBootstrapObjects()
         {
+            // Camera and UI are independent of procedural world/material creation.
+            if (CameraRig == null)
+            {
+                try
+                {
+                    CameraRig = new GameObject("Isometric Camera").AddComponent<IsometricCamera>();
+                    CameraRig.transform.SetParent(transform, false);
+                    CameraRig.Initialize(this);
+                }
+                catch (System.Exception exception)
+                {
+                    Debug.LogError("DEAD-SECTOR camera initialization failed: " + exception);
+                }
+            }
+            if (UI == null)
+            {
+                try
+                {
+                    UI = new GameObject("Mobile Interface").AddComponent<GameUI>();
+                    UI.transform.SetParent(transform, false);
+                    UI.Initialize(this);
+                }
+                catch (System.Exception exception)
+                {
+                    Debug.LogError("DEAD-SECTOR UI initialization failed: " + exception);
+                }
+            }
+            Debug.Log("DEAD-SECTOR startup: Bootstrap ready (camera=" + (CameraRig != null) + ", ui=" + (UI != null) + ")");
+        }
+
+        private void CreateGameplayObjects()
+        {
+            Debug.Log("DEAD-SECTOR startup: Build world");
             World = new GameObject("Sector World").AddComponent<ProceduralWorld>();
             World.transform.SetParent(transform, false);
             World.Build();
             World.AttachRuntime(this);
 
+            Debug.Log("DEAD-SECTOR startup: Create player");
             Player = new GameObject("Player").AddComponent<PlayerController>();
             Player.transform.SetParent(transform, false);
             Player.Initialize(this);
             Player.gameObject.SetActive(false);
 
+            Debug.Log("DEAD-SECTOR startup: Create enemies");
             Enemies = new GameObject("Infected Manager").AddComponent<EnemyManager>();
             Enemies.transform.SetParent(transform, false);
             Enemies.Initialize(this);
             Enemies.Spawn();
             Enemies.SetActive(false);
 
+            Debug.Log("DEAD-SECTOR startup: Create audio");
             Audio = new GameObject("Local Audio").AddComponent<AudioManager>();
             Audio.transform.SetParent(transform, false);
             Audio.Initialize(Profile.graphics);
-
-            CameraRig = new GameObject("Isometric Camera").AddComponent<IsometricCamera>();
-            CameraRig.transform.SetParent(transform, false);
-            CameraRig.Initialize(this);
-
-            UI = new GameObject("Mobile Interface").AddComponent<GameUI>();
-            UI.transform.SetParent(transform, false);
-            UI.Initialize(this);
+            Debug.Log("DEAD-SECTOR startup: Gameplay objects ready");
         }
 
         private void Update()

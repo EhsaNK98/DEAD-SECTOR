@@ -52,8 +52,9 @@ namespace DeadSector
             if (modelCollider != null)
                 Destroy(modelCollider);
             Renderer bodyRenderer = model.GetComponent<Renderer>();
-            if (runtime.World != null)
-                bodyRenderer.sharedMaterial = runtime.World.GetMaterial(new Color(0.24f, 0.38f, 0.36f));
+            Material bodyMaterial = runtime.World != null ? runtime.World.GetMaterial(new Color(0.24f, 0.38f, 0.36f)) : null;
+            if (bodyRenderer != null && bodyMaterial != null)
+                bodyRenderer.sharedMaterial = bodyMaterial;
 
             GameObject head = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             head.name = "Survivor Head";
@@ -64,8 +65,9 @@ namespace DeadSector
             if (headCollider != null)
                 Destroy(headCollider);
             Renderer headRenderer = head.GetComponent<Renderer>();
-            if (runtime.World != null)
-                headRenderer.sharedMaterial = runtime.World.GetMaterial(new Color(0.48f, 0.36f, 0.27f));
+            Material headMaterial = runtime.World != null ? runtime.World.GetMaterial(new Color(0.48f, 0.36f, 0.27f)) : null;
+            if (headRenderer != null && headMaterial != null)
+                headRenderer.sharedMaterial = headMaterial;
 
             GameObject weapon = GameObject.CreatePrimitive(PrimitiveType.Cube);
             weapon.name = "Equipped Weapon";
@@ -76,8 +78,9 @@ namespace DeadSector
             if (weaponCollider != null)
                 Destroy(weaponCollider);
             Renderer weaponRenderer = weapon.GetComponent<Renderer>();
-            if (runtime.World != null)
-                weaponRenderer.sharedMaterial = runtime.World.GetMaterial(new Color(0.12f, 0.14f, 0.15f));
+            Material weaponMaterial = runtime.World != null ? runtime.World.GetMaterial(new Color(0.12f, 0.14f, 0.15f)) : null;
+            if (weaponRenderer != null && weaponMaterial != null)
+                weaponRenderer.sharedMaterial = weaponMaterial;
         }
 
         public void ResetForRaid(RaidSave savedRaid)

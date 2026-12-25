@@ -206,8 +206,9 @@ namespace DeadSector
                     Destroy(collider);
             }
             Renderer renderer = box.GetComponent<Renderer>();
-            if (renderer != null)
-                renderer.sharedMaterial = GetMaterial(color, emissive);
+            Material material = GetMaterial(color, emissive);
+            if (renderer != null && material != null)
+                renderer.sharedMaterial = material;
             return box;
         }
 
@@ -222,7 +223,22 @@ namespace DeadSector
                 shader = Shader.Find("Standard");
             if (shader == null)
                 shader = Shader.Find("Unlit/Color");
-            material = new Material(shader);
+            if (shader == null)
+            {
+                Debug.LogError("DEAD-SECTOR could not find a supported shader; keeping the primitive default material.");
+                materialCache.Add(key, null);
+                return null;
+            }
+            try
+            {
+                material = new Material(shader);
+            }
+            catch (System.Exception exception)
+            {
+                Debug.LogError("DEAD-SECTOR could not create a material: " + exception);
+                materialCache.Add(key, null);
+                return null;
+            }
             material.name = "DEAD-SECTOR " + key;
             if (material.HasProperty("_BaseColor"))
                 material.SetColor("_BaseColor", color);

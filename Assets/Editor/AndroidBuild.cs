@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace DeadSector.Editor
 {
@@ -17,15 +18,19 @@ namespace DeadSector.Editor
             try
             {
                 ProjectSetup.EnsureUrpAssets();
+                ConfigureAndroidBuild();
                 ApplyBuildArguments();
                 string outputPath = GetArgument("customBuildPath") ?? "build/Android/DEAD-SECTOR.apk";
                 EditorUserBuildSettings.buildAppBundle = outputPath.EndsWith(".aab", StringComparison.OrdinalIgnoreCase);
+                const string mainScene = "Assets/Scenes/Main.unity";
                 List<string> scenes = new List<string>();
                 foreach (EditorBuildSettingsScene scene in EditorBuildSettings.scenes)
                     if (scene.enabled)
                         scenes.Add(scene.path);
-                if (scenes.Count == 0)
-                    throw new InvalidOperationException("No enabled scenes were found in Editor Build Settings.");
+                if (!scenes.Contains(mainScene))
+                    throw new InvalidOperationException("The main menu scene must be enabled in Editor Build Settings.");
+                scenes.Remove(mainScene);
+                scenes.Insert(0, mainScene);
                 BuildPlayerOptions options = new BuildPlayerOptions
                 {
                     scenes = scenes.ToArray(),
@@ -43,6 +48,16 @@ namespace DeadSector.Editor
                 Debug.LogError("DEAD-SECTOR Android build failed: " + exception);
                 EditorApplication.Exit(102);
             }
+        }
+
+        private static void ConfigureAndroidBuild()
+        {
+            // Preserve ARMv7/ARM64 devices and include x86_64 for the CI emulator.
+            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARMv7 | AndroidArchitecture.ARM64 | AndroidArchitecture.X86_64;
+            // SwiftShader emulation is more predictable with OpenGL ES than Vulkan.
+            PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
+            PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.OpenGLES3 });
+            Debug.Log("DEAD-SECTOR Android configuration: OpenGLES3; ARMv7 + ARM64 + x86_64");
         }
 
         private static void ApplyBuildArguments()

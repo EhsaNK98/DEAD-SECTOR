@@ -50,7 +50,7 @@ namespace DeadSector
 
         private void LateUpdate()
         {
-            if (runtime == null)
+            if (runtime == null || cameraComponent == null)
                 return;
             Vector3 target = runtime.Mode == GameMode.Raid && runtime.Player != null
                 ? runtime.Player.transform.position
