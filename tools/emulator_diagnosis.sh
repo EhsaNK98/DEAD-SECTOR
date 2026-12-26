@@ -192,12 +192,17 @@ sample_process() {
 capture_save_state() {
     local label="$1"
     local save_path="/data/user/0/$PACKAGE/files/dead-sector-save.json"
-    if timeout 10 adb exec-out run-as "$PACKAGE" cat "$save_path" > "$OUT_DIR/save-$label.json" 2> "$OUT_DIR/save-$label.error.txt"; then
-        if grep -q '"payload"' "$OUT_DIR/save-$label.json"; then
-            printf 'read\n' > "$OUT_DIR/save-$label.status.txt"
-        else
-            printf 'unreadable\n' > "$OUT_DIR/save-$label.status.txt"
-        fi
+    timeout 10 adb exec-out run-as "$PACKAGE" cat "$save_path" > "$OUT_DIR/save-$label.json" 2> "$OUT_DIR/save-$label.error.txt" || true
+    # A non-debuggable APK rejects run-as. Try the emulator's shell and su
+    # before declaring the state unavailable; retain every raw response.
+    if ! grep -q '"payload"' "$OUT_DIR/save-$label.json"; then
+        timeout 10 adb shell cat "$save_path" > "$OUT_DIR/save-$label.json" 2>> "$OUT_DIR/save-$label.error.txt" || true
+    fi
+    if ! grep -q '"payload"' "$OUT_DIR/save-$label.json"; then
+        timeout 10 adb shell su -c "cat $save_path" > "$OUT_DIR/save-$label.json" 2>> "$OUT_DIR/save-$label.error.txt" || true
+    fi
+    if grep -q '"payload"' "$OUT_DIR/save-$label.json"; then
+        printf 'read\n' > "$OUT_DIR/save-$label.status.txt"
     else
         printf 'unavailable\n' > "$OUT_DIR/save-$label.status.txt"
     fi
