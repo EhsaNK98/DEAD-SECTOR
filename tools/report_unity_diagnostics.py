@@ -9,16 +9,18 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 PATTERN = re.compile(
-    r"error CS\d+|error:|Build failed|Test run failed|Exception|Failed to|\bfailed\b|"
-    r"Assembly.*error|asmdef|link\.xml|license|docker|curl|wget|tar:|chmod|"
-    r"No such file|not found|unknown|invalid|unsupported|fatal|\b(?:404|403)\b|"
-    r"permission|denied|\bexit\b",
+    r"error CS\d+|error:|Build failed|Test run failed|Run failure|Exception|Failed to|"
+    r"Assertion failed|Assert\..*failed|Assembly.*error|asmdef|link\.xml|license|"
+    r"Licensing::|Shader|native extension|not found|Unknown argument|invalid|unsupported|"
+    r"fatal|curl:|wget:|tar:|chmod:|No such file|Permission denied|"
+    r"Process completed with exit code [1-9]|Unexpected exit code",
     re.IGNORECASE,
 )
 ERROR_PATTERN = re.compile(
-    r"error CS\d+|error:|Build failed|Test run failed|Exception|Failed to|\bfailed\b|"
-    r"fatal|Unknown argument|curl:|wget:|tar:|chmod:|No such file|Permission denied|"
-    r"Process completed with exit code [1-9]|supplied log path|unable to read log",
+    r"error CS\d+|error:|Build failed|Test run failed|Run failure|Exception|Failed to|"
+    r"Assertion failed|Assert\..*failed|fatal|Unknown argument|curl:|wget:|tar:|chmod:|"
+    r"No such file|Permission denied|Process completed with exit code [1-9]|"
+    r"Unexpected exit code|supplied log path|unable to read log",
     re.IGNORECASE,
 )
 
@@ -39,6 +41,12 @@ def escape(value: str) -> str:
 
 def is_error(match: str) -> bool:
     if 'failed="0"' in match or 'result="Passed"' in match:
+        return False
+    if '[Licensing::' in match and not re.search(
+        r'Failed to return|No available seats|No valid Unity Editor license found|License activation has failed',
+        match,
+        re.IGNORECASE,
+    ):
         return False
     return bool(ERROR_PATTERN.search(match))
 
