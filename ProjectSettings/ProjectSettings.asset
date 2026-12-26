@@ -19,7 +19,7 @@ PlayerSettings:
   AndroidIsGame: 1
   AndroidProfiler: 0
   AndroidEnableSustainedPerformanceMode: 1
-  androidStartInFullscreen: 1
+  androidStartInFullscreen: 0
   androidUseSwappy: 1
   androidRenderOutsideSafeArea: 1
   defaultScreenOrientation: 1

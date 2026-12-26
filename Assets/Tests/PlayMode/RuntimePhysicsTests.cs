@@ -1,0 +1,84 @@
+using System.Collections;
+using System.Collections.Generic;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace DeadSector
+{
+    public sealed class RuntimePhysicsTests
+    {
+        private readonly List<GameObject> objects = new List<GameObject>();
+
+        [TearDown]
+        public void TearDown()
+        {
+            foreach (GameObject item in objects)
+                if (item != null)
+                    Object.DestroyImmediate(item);
+            objects.Clear();
+        }
+
+        private GameObject Track(GameObject item)
+        {
+            objects.Add(item);
+            return item;
+        }
+
+        [Test]
+        public void RuntimePrimitivesHaveRequiredComponents()
+        {
+            GameObject cube = Track(GameObject.CreatePrimitive(PrimitiveType.Cube));
+            GameObject sphere = Track(GameObject.CreatePrimitive(PrimitiveType.Sphere));
+            GameObject capsule = Track(GameObject.CreatePrimitive(PrimitiveType.Capsule));
+
+            Assert.IsNotNull(cube.GetComponent<MeshFilter>());
+            Assert.IsNotNull(cube.GetComponent<MeshRenderer>());
+            Assert.IsNotNull(cube.GetComponent<BoxCollider>());
+            Assert.IsNotNull(sphere.GetComponent<SphereCollider>());
+            Assert.IsNotNull(capsule.GetComponent<CapsuleCollider>());
+        }
+
+        [Test]
+        public void GameplayLayersMatchNamedProjectLayers()
+        {
+            Assert.AreEqual(LayerMask.NameToLayer("Player"), GameLayers.Player);
+            Assert.AreEqual(LayerMask.NameToLayer("Infected"), GameLayers.Infected);
+            Assert.AreEqual(LayerMask.NameToLayer("Default"), GameLayers.World);
+            Assert.GreaterOrEqual(GameLayers.Player, 0);
+            Assert.GreaterOrEqual(GameLayers.Infected, 0);
+        }
+
+        [UnityTest]
+        public IEnumerator ShotRaycastHonorsNearestWorldHit()
+        {
+            GameObject managerObject = Track(new GameObject("Test Enemy Manager"));
+            EnemyManager manager = managerObject.AddComponent<EnemyManager>();
+            GameObject enemyObject = Track(new GameObject("Test Infected"));
+            EnemyAI enemy = enemyObject.AddComponent<EnemyAI>();
+            enemy.Initialize(null, EnemyKind.Walker, new Vector3(0f, 0f, 5f));
+            manager.enemies.Add(enemy);
+            Physics.SyncTransforms();
+            yield return null;
+            Physics.SyncTransforms();
+
+            EnemyAI target;
+            Vector3 hitPoint;
+            bool hit = manager.RaycastShot(new Vector3(0f, 1.1f, 0f), Vector3.forward, 10f, false, out target, out hitPoint);
+            Assert.IsTrue(hit, "The enemy hitbox should be queryable.");
+            Assert.AreSame(enemy, target);
+
+            GameObject wall = Track(GameObject.CreatePrimitive(PrimitiveType.Cube));
+            wall.name = "Test Wall";
+            wall.transform.position = new Vector3(0f, 1.1f, 2.5f);
+            wall.transform.localScale = new Vector3(2f, 2f, 0.2f);
+            wall.layer = GameLayers.World;
+            Physics.SyncTransforms();
+            yield return null;
+            Physics.SyncTransforms();
+
+            hit = manager.RaycastShot(new Vector3(0f, 1.1f, 0f), Vector3.forward, 10f, false, out target, out hitPoint);
+            Assert.IsFalse(hit, "A wall in front of an enemy must block the shot.");
+            Assert.IsNull(target);
+        }
+    }
+}

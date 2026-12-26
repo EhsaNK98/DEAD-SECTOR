@@ -68,20 +68,28 @@ namespace DeadSector
         public bool RaycastShot(Vector3 origin, Vector3 direction, float range, bool aimAssist, out EnemyAI target, out Vector3 hitPoint)
         {
             target = null;
-            hitPoint = origin + direction.normalized * range;
+            hitPoint = origin;
+            if (range <= 0f || direction.sqrMagnitude < 0.0001f)
+                return false;
             direction = direction.normalized;
+            hitPoint = origin + direction * range;
             RaycastHit hit;
-            if (Physics.Raycast(origin, direction, out hit, range, 1 << 9))
+            // Test world geometry and infected colliders together. A wall in front of
+            // an enemy must win the nearest-hit test instead of being ignored.
+            int shotMask = GameLayers.InfectedMask | GameLayers.WorldMask;
+            if (Physics.Raycast(origin, direction, out hit, range, shotMask, QueryTriggerInteraction.Collide))
             {
+                hitPoint = hit.point;
                 EnemyAI enemy = hit.transform.GetComponentInParent<EnemyAI>();
-                if (enemy != null && enemy.state != AIState.Dead)
+                if (enemy != null && enemy.gameObject.activeInHierarchy && enemy.state != AIState.Dead &&
+                    (GameLayers.InfectedMask & (1 << hit.transform.gameObject.layer)) != 0)
                 {
                     target = enemy;
-                    hitPoint = hit.point;
                     return true;
                 }
+                return false;
             }
-            if (!aimAssist || HasWorldObstacle(origin, direction, range))
+            if (!aimAssist)
                 return false;
             float bestAngle = 14f;
             float bestDistance = range;
@@ -93,7 +101,11 @@ namespace DeadSector
                 float distance = toEnemy.magnitude;
                 if (distance > range || distance < 0.1f)
                     continue;
-                float angle = Vector3.Angle(direction, toEnemy.normalized);
+                Vector3 enemyDirection = toEnemy / distance;
+                // Aim assist must not select an enemy through a wall either.
+                if (HasWorldObstacle(origin, enemyDirection, distance))
+                    continue;
+                float angle = Vector3.Angle(direction, enemyDirection);
                 if (angle < bestAngle && distance < bestDistance + 2f)
                 {
                     bestAngle = angle;
@@ -108,7 +120,7 @@ namespace DeadSector
         private bool HasWorldObstacle(Vector3 origin, Vector3 direction, float range)
         {
             RaycastHit hit;
-            if (!Physics.Raycast(origin, direction, out hit, range, 1 << 0))
+            if (!Physics.Raycast(origin, direction, out hit, range, GameLayers.WorldMask, QueryTriggerInteraction.Ignore))
                 return false;
             return hit.distance < range - 0.25f;
         }

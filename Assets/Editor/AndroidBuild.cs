@@ -57,7 +57,10 @@ namespace DeadSector.Editor
             // SwiftShader emulation is more predictable with OpenGL ES than Vulkan.
             PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
             PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.OpenGLES3 });
-            Debug.Log("DEAD-SECTOR Android configuration: OpenGLES3; ARMv7 + ARM64 + x86_64");
+            // Do not request immersive mode before Android has a user gesture. A fresh
+            // device can otherwise show a fullscreen confirmation over the first scene.
+            PlayerSettings.Android.startInFullscreen = false;
+            Debug.Log("DEAD-SECTOR Android configuration: OpenGLES3; ARMv7 + ARM64 + x86_64; startFullscreen=False");
         }
 
         private static void ApplyBuildArguments()

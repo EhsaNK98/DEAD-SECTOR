@@ -20,6 +20,7 @@ namespace DeadSector
     public sealed class GameRuntime : MonoBehaviour
     {
         public GameMode Mode { get; private set; }
+        public bool GameplayReady { get; private set; }
         public SaveData Profile { get; private set; }
         public ProceduralWorld World { get; private set; }
         public PlayerController Player { get; private set; }
@@ -45,6 +46,7 @@ namespace DeadSector
             // Keep a usable profile and menu available while the remaining systems initialize.
             Profile = SaveData.CreateDefault();
             Mode = GameMode.MainMenu;
+            GameplayReady = false;
             CreateBootstrapObjects();
         }
 
@@ -66,15 +68,19 @@ namespace DeadSector
 
             // The menu and camera must exist even if a later gameplay system fails.
             CreateBootstrapObjects();
+            GameplayReady = false;
             try
             {
                 CreateGameplayObjects();
+                GameplayReady = true;
+                Debug.Log("DEAD-SECTOR startup: Gameplay ready");
             }
             catch (System.Exception exception)
             {
+                GameplayReady = false;
                 Debug.LogError("DEAD-SECTOR gameplay initialization failed: " + exception);
                 if (UI != null)
-                    UI.ShowNotification("Gameplay initialization failed. The main menu is still available.");
+                    UI.ShowNotification("Gameplay initialization failed. Restart the game; the main menu is still available.");
             }
             try
             {
@@ -152,7 +158,7 @@ namespace DeadSector
 
         private void Update()
         {
-            if (Mode != GameMode.Raid)
+            if (Mode != GameMode.Raid || !GameplayReady)
                 return;
             float delta = Time.deltaTime;
             RaidTime += delta;
@@ -207,6 +213,12 @@ namespace DeadSector
         {
             if (Mode == GameMode.Raid || Mode == GameMode.Paused)
                 return;
+            if (!GameplayReady || Profile == null || World == null || Enemies == null || Player == null)
+            {
+                if (UI != null)
+                    UI.ShowNotification("Gameplay is not ready. Restart the game before entering a raid.");
+                return;
+            }
             if (Profile.activeRaid != null && Profile.activeRaid.playerHealth <= 0f)
             {
                 if (UI != null)
@@ -363,7 +375,7 @@ namespace DeadSector
 
         public void RequestExtraction()
         {
-            if (Mode != GameMode.Raid || ExtractionActive)
+            if (Mode != GameMode.Raid || !GameplayReady || ExtractionActive || Player == null || Enemies == null)
                 return;
             ExtractionPoint point = GetNearbyExtraction();
             if (point == null)
@@ -406,9 +418,10 @@ namespace DeadSector
             if (Profile == null)
                 return;
             Profile.kills++;
-            if (Profile.activeRaid != null)
-                Profile.activeRaid.kills++;
-            if (Profile.activeRaid != null && lootRandom.Next(3) == 0)
+            if (Profile.activeRaid == null)
+                return;
+            Profile.activeRaid.kills++;
+            if (Profile.activeRaid.carried != null && lootRandom.Next(3) == 0)
             {
                 string drop = lootRandom.Next(2) == 0 ? "scrap" : "pistol_ammo";
                 Profile.activeRaid.carried.TryAdd(drop, 1);
@@ -426,7 +439,7 @@ namespace DeadSector
 
         private bool CommitRaid(bool extracted)
         {
-            if (Profile.activeRaid == null)
+            if (Profile == null || Profile.activeRaid == null)
                 return false;
             InventoryData stashSnapshot = Profile.stash.Clone();
             InventoryData overflowSnapshot = Profile.overflow.Clone();
@@ -476,6 +489,8 @@ namespace DeadSector
 
         private bool StoreRecovered(InventoryData source)
         {
+            if (Profile == null || Profile.stash == null || Profile.overflow == null)
+                return false;
             if (source == null || source.entries == null)
                 return true;
             foreach (InventoryEntry entry in source.entries)

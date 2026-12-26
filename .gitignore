@@ -47,6 +47,7 @@ ProjectSettings/ProjectSettings.asset.backup
 
 # Test and profiling output
 TestResults/
+test-results/
 profiling/
 *.profraw
 *.trace

@@ -58,7 +58,13 @@ namespace DeadSector
             controller.height = kind == EnemyKind.Brute ? 2.25f : 1.85f;
             controller.center = new Vector3(0f, controller.height * 0.5f, 0f);
             controller.stepOffset = 0.35f;
-            SetLayerRecursively(9);
+            // The visual primitive colliders are intentionally removed. Keep a simple
+            // trigger hitbox on the root so shots and line-of-sight queries have a target.
+            BoxCollider hitbox = gameObject.AddComponent<BoxCollider>();
+            hitbox.isTrigger = true;
+            hitbox.center = controller.center;
+            hitbox.size = new Vector3(controller.radius * 2f, controller.height, controller.radius * 2f);
+            SetLayerRecursively(GameLayers.Infected);
             ResetForRaid();
         }
 
@@ -256,7 +262,7 @@ namespace DeadSector
                 return true;
             direction /= distance;
             RaycastHit hit;
-            if (Physics.Raycast(origin, direction, out hit, distance, 1 << 0))
+            if (Physics.Raycast(origin, direction, out hit, distance, GameLayers.WorldMask, QueryTriggerInteraction.Ignore))
                 return hit.distance >= distance - 0.45f;
             return true;
         }

@@ -35,7 +35,7 @@ namespace DeadSector
             controller.center = new Vector3(0f, 0.925f, 0f);
             controller.stepOffset = 0.35f;
             CreateModel();
-            SetLayerRecursively(8);
+            SetLayerRecursively(GameLayers.Player);
             CurrentWeapon = GameContent.GetWeapon("m9_sidearm");
             Magazine = CurrentWeapon != null ? CurrentWeapon.magazineSize : 0;
             magazines[CurrentWeapon.id] = Magazine;
@@ -110,7 +110,7 @@ namespace DeadSector
 
         private void Update()
         {
-            if (runtime == null || runtime.Mode != GameMode.Raid || !IsAlive)
+            if (runtime == null || runtime.Mode != GameMode.Raid || !runtime.GameplayReady || !IsAlive)
                 return;
             float delta = Time.deltaTime;
             fireCooldown = Mathf.Max(0f, fireCooldown - delta);
@@ -170,7 +170,7 @@ namespace DeadSector
                 SwitchWeapon(1);
             if (Input.GetKeyDown(KeyCode.E))
                 runtime.Interact();
-            if (Input.GetKeyDown(KeyCode.I))
+            if (Input.GetKeyDown(KeyCode.I) && runtime.UI != null)
                 runtime.UI.ToggleInventory();
             if (Input.GetKeyDown(KeyCode.Escape))
                 runtime.TogglePause();
@@ -178,7 +178,8 @@ namespace DeadSector
 
         public void TryFire()
         {
-            if (runtime == null || runtime.Mode != GameMode.Raid || !IsAlive || fireCooldown > 0f || IsReloading || CurrentWeapon == null)
+            if (runtime == null || runtime.Mode != GameMode.Raid || !runtime.GameplayReady ||
+                runtime.Enemies == null || !IsAlive || fireCooldown > 0f || IsReloading || CurrentWeapon == null)
                 return;
             fireCooldown = CurrentWeapon.fireInterval;
             Vector3 origin = transform.position + Vector3.up * 1.1f;
@@ -215,6 +216,8 @@ namespace DeadSector
 
         private void FirePellets(Vector3 origin, Vector3 direction, int pelletCount)
         {
+            if (runtime == null || runtime.Enemies == null)
+                return;
             for (int i = 0; i < pelletCount; i++)
             {
                 float spread = CurrentWeapon.spreadDegrees;
@@ -237,7 +240,7 @@ namespace DeadSector
                 if (uiDirection.sqrMagnitude > 0.01f)
                     return uiDirection.normalized;
             }
-            EnemyAI nearest = runtime.Enemies.FindNearest(transform.position, CurrentWeapon.range);
+            EnemyAI nearest = runtime.Enemies != null ? runtime.Enemies.FindNearest(transform.position, CurrentWeapon.range) : null;
             if (nearest != null)
                 return (nearest.transform.position + Vector3.up - origin).normalized;
             return transform.forward;
@@ -323,7 +326,7 @@ namespace DeadSector
 
         public void TakeDamage(float amount)
         {
-            if (!IsAlive || runtime.Mode != GameMode.Raid || amount <= 0f)
+            if (runtime == null || !IsAlive || runtime.Mode != GameMode.Raid || amount <= 0f)
                 return;
             Health = Mathf.Max(0f, Health - amount);
             if (runtime.UI != null)

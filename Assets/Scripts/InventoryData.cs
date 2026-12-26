@@ -53,6 +53,8 @@ namespace DeadSector
                 return total;
             foreach (InventoryEntry entry in entries)
             {
+                if (entry == null)
+                    continue;
                 ItemDefinition definition = GameContent.GetItem(entry.itemId);
                 if (definition != null)
                     total += definition.value * Mathf.Max(0, entry.count);
@@ -67,6 +69,8 @@ namespace DeadSector
                 return total;
             foreach (InventoryEntry entry in entries)
             {
+                if (entry == null)
+                    continue;
                 ItemDefinition definition = GameContent.GetItem(entry.itemId);
                 if (definition != null)
                     total += definition.weight * Mathf.Max(0, entry.count);
@@ -93,6 +97,8 @@ namespace DeadSector
             int remaining = amount;
             foreach (InventoryEntry entry in entries)
             {
+                if (entry == null)
+                    return false;
                 if (entry.itemId != itemId || entry.count >= definition.maxStack)
                     continue;
                 int moved = Mathf.Min(remaining, definition.maxStack - entry.count);
@@ -138,11 +144,16 @@ namespace DeadSector
         public bool CanPlace(InventoryEntry candidate)
         {
             if (candidate == null || candidate.x < 0 || candidate.y < 0 ||
+                candidate.width <= 0 || candidate.height <= 0 ||
                 candidate.x + candidate.width > width || candidate.y + candidate.height > height)
+                return false;
+            if (entries == null)
                 return false;
             foreach (InventoryEntry entry in entries)
             {
-                if (entry == null || entry == candidate)
+                if (entry == null)
+                    return false;
+                if (entry == candidate)
                     continue;
                 bool overlaps = candidate.x < entry.x + entry.width &&
                     candidate.x + candidate.width > entry.x &&
@@ -156,12 +167,18 @@ namespace DeadSector
 
         public bool TryRemove(string itemId, int amount)
         {
-            if (amount <= 0 || Count(itemId) < amount)
+            if (amount <= 0 || entries == null || Count(itemId) < amount)
                 return false;
+            InventoryData snapshot = Clone();
             int remaining = amount;
             for (int i = entries.Count - 1; i >= 0 && remaining > 0; i--)
             {
                 InventoryEntry entry = entries[i];
+                if (entry == null)
+                {
+                    CopyFrom(snapshot);
+                    return false;
+                }
                 if (entry.itemId != itemId)
                     continue;
                 int removed = Mathf.Min(remaining, entry.count);
@@ -170,16 +187,24 @@ namespace DeadSector
                 if (entry.count <= 0)
                     entries.RemoveAt(i);
             }
-            return remaining == 0;
+            if (remaining != 0)
+            {
+                CopyFrom(snapshot);
+                return false;
+            }
+            return true;
         }
 
         public bool TrySplit(string itemId, int amount)
         {
-            if (amount <= 0)
+            ItemDefinition definition = GameContent.GetItem(itemId);
+            if (amount <= 0 || entries == null || definition == null)
                 return false;
             InventoryData snapshot = Clone();
             foreach (InventoryEntry entry in entries)
             {
+                if (entry == null)
+                    return false;
                 if (entry.itemId != itemId || entry.count <= amount)
                     continue;
                 entry.count -= amount;
@@ -187,8 +212,8 @@ namespace DeadSector
                 {
                     itemId = itemId,
                     count = amount,
-                    width = GameContent.GetItem(itemId).width,
-                    height = GameContent.GetItem(itemId).height
+                    width = definition.width,
+                    height = definition.height
                 }))
                     return true;
                 break;
@@ -199,6 +224,11 @@ namespace DeadSector
 
         public void Sort()
         {
+            if (entries == null)
+                return;
+            foreach (InventoryEntry entry in entries)
+                if (entry == null)
+                    return;
             InventoryData snapshot = Clone();
             List<InventoryEntry> oldEntries = new List<InventoryEntry>(entries);
             oldEntries.Sort(delegate(InventoryEntry a, InventoryEntry b)
