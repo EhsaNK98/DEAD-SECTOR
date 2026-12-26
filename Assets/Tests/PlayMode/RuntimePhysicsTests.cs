@@ -49,6 +49,21 @@ namespace DeadSector
             Assert.GreaterOrEqual(GameLayers.Infected, 0);
         }
 
+        [Test]
+        public void EnemySpawnsLeaveInitialPlayerAreaClear()
+        {
+            GameObject worldObject = Track(new GameObject("Test Sector World"));
+            ProceduralWorld world = worldObject.AddComponent<ProceduralWorld>();
+            world.Build();
+
+            Assert.IsNotEmpty(world.enemySpawns);
+            foreach (Vector3 spawn in world.enemySpawns)
+            {
+                Assert.Greater(Vector3.Distance(spawn, Vector3.zero), 10f,
+                    $"Enemy spawn {spawn} is too close to the player start.");
+            }
+        }
+
         private static void AssertLayer(string name, int fallback, int actual)
         {
             int named = LayerMask.NameToLayer(name);

@@ -138,7 +138,8 @@ namespace DeadSector
             enemySpawns.Add(new Vector3(8f, 0f, -15f));
             enemySpawns.Add(new Vector3(-8f, 0f, 12f));
             enemySpawns.Add(new Vector3(8f, 0f, 14f));
-            enemySpawns.Add(new Vector3(0f, 0f, -2f));
+            // Keep the raid start outside the nearest infected's detection range.
+            enemySpawns.Add(new Vector3(0f, 0f, -12f));
             enemySpawns.Add(new Vector3(22f, 0f, 2f));
             enemySpawns.Add(new Vector3(-22f, 0f, 2f));
             enemySpawns.Add(new Vector3(2f, 0f, 25f));
