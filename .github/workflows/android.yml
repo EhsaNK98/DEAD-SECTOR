@@ -32,23 +32,29 @@ jobs:
             exit 1
           fi
       - name: Build Android APK
-        uses: game-ci/unity-builder@v4
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
           UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
-        with:
-          targetPlatform: Android
-          unityVersion: 6000.0.23f1
-          projectPath: .
-          buildName: DEAD-SECTOR
-          buildMethod: DeadSector.Editor.AndroidBuild.Build
-          manualExit: true
-          androidExportType: androidPackage
-          androidTargetSdkVersion: AndroidApiLevel34
-          allowDirtyBuild: false
-          customParameters: '-logFile /github/workspace/unity-android.log'
+        run: |
+          set +e
+          rm -rf /tmp/dead-sector-android-game-ci
+          mkdir -p /tmp/dead-sector-android-game-ci
+          {
+            curl -fL --retry 3 https://github.com/game-ci/cli/releases/download/v0.1.85/game-ci-linux-x64.tar.gz -o /tmp/dead-sector-android-game-ci.tar.gz &&
+            tar -xzf /tmp/dead-sector-android-game-ci.tar.gz -C /tmp/dead-sector-android-game-ci &&
+            chmod +x /tmp/dead-sector-android-game-ci/game-ci &&
+            /tmp/dead-sector-android-game-ci/game-ci build --engine=unity . \
+              --targetPlatform=Android --engineVersion=6000.0.23f1 \
+              --buildName=DEAD-SECTOR --buildsPath=build \
+              --buildMethod=DeadSector.Editor.AndroidBuild.Build \
+              --manualExit=true --androidExportType=androidPackage \
+              --androidTargetSdkVersion=34 --versioningStrategy=Semantic \
+              --containerRegistryImageVersion=3
+          } > unity-android.log 2>&1
+          status=$?
+          exit "$status"
       - name: Report bounded Unity diagnostics
         if: always()
         run: python3 tools/report_unity_diagnostics.py unity-android.log
