@@ -159,7 +159,13 @@ for name, selected in (
     (root / name).write_text("\n".join(selected) + ("\n" if selected else ""))
 (root / "app-pid.txt").write_text(pid + "\n" if pid else "")
 PY
-    capture_screenshot startup
+    # Preserve the startup image when interaction captures have already run;
+    # otherwise retain the original startup fallback for early failures.
+    if [ -s "$OUT_DIR/startup.png" ]; then
+        capture_screenshot final
+    else
+        capture_screenshot startup
+    fi
     record "capture-end"
 }
 trap 'capture_diagnostics' EXIT
@@ -181,6 +187,94 @@ sample_process() {
         record "process-exited:$APP_PID"
     fi
     printf '%s,%s,%s,%s,%s\n' "$(now)" "$label" "${raw:-none}" "$PROCESS_WAS_SEEN" "$PROCESS_EXITED" >> "$OUT_DIR/process-monitor.csv"
+}
+
+capture_save_state() {
+    local label="$1"
+    local save_path="/data/user/0/$PACKAGE/files/dead-sector-save.json"
+    if timeout 10 adb exec-out run-as "$PACKAGE" cat "$save_path" > "$OUT_DIR/save-$label.json" 2> "$OUT_DIR/save-$label.error.txt"; then
+        if grep -q '"payload"' "$OUT_DIR/save-$label.json"; then
+            printf 'read\n' > "$OUT_DIR/save-$label.status.txt"
+        else
+            printf 'unreadable\n' > "$OUT_DIR/save-$label.status.txt"
+        fi
+    else
+        printf 'unavailable\n' > "$OUT_DIR/save-$label.status.txt"
+    fi
+}
+
+gameplay_tap() {
+    local label="$1"
+    local x="$2"
+    local y="$3"
+    record "input:$label:$x,$y"
+    timeout 10 adb shell input tap "$x" "$y" > "$OUT_DIR/input-$label.txt" 2>&1 || true
+}
+
+capture_gameplay_interactions() {
+    if [ "$STARTUP_OK" -ne 1 ]; then
+        printf 'not-run: main menu was not ready\n' > "$OUT_DIR/interaction-status.txt"
+        return
+    fi
+
+    local size width height coords
+    size="$(timeout 10 adb shell wm size 2>/dev/null | tr -d '\r' | grep -oE '[0-9]+x[0-9]+' | tail -1)"
+    if [ -z "$size" ]; then
+        size="1080x2400"
+    fi
+    width="${size%x*}"
+    height="${size#*x}"
+    coords="$(python3 - "$width" "$height" <<'PY'
+import sys
+width, height = (int(value) for value in sys.argv[1:3])
+scale = min(1.5, max(0.60, width / 1080.0))
+design_width = width / scale
+design_height = height / scale
+
+def point(x, y):
+    return int(round(x * scale)), int(round(y * scale))
+
+# GameUI uses design-space, top-left GUI rectangles. ADB input uses the
+# same top-left screen coordinates; Unity converts touches internally.
+points = [
+    point(design_width / 2.0, 362),                 # START RAID
+    point(design_width - 110, design_height - 120), # FIRE
+    point(112, design_height - 112),               # joystick origin
+    point(212, design_height - 112),               # joystick drag
+    point(design_width - 275, design_height - 164),# RELOAD
+]
+print(" ".join(str(value) for pair in points for value in pair))
+PY
+)"
+    local start_x start_y fire_x fire_y move_x move_y move_end_x move_end_y reload_x reload_y
+    read -r start_x start_y fire_x fire_y move_x move_y move_end_x move_end_y reload_x reload_y <<< "$coords"
+    printf 'width=%s height=%s coordinates=%s\n' "$width" "$height" "$coords" > "$OUT_DIR/interaction-coordinates.txt"
+    printf 'run\n' > "$OUT_DIR/interaction-status.txt"
+
+    gameplay_tap start-raid "$start_x" "$start_y"
+    sleep 3
+    sample_process raid-enter
+    capture_state raid-enter
+    capture_screenshot raid-enter
+    capture_save_state raid-enter
+
+    gameplay_tap fire "$fire_x" "$fire_y"
+    sleep 1
+    sample_process raid-fire
+    capture_screenshot raid-fire
+
+    record "input:move:$move_x,$move_y->$move_end_x,$move_end_y"
+    timeout 10 adb shell input swipe "$move_x" "$move_y" "$move_end_x" "$move_end_y" 700 > "$OUT_DIR/input-move.txt" 2>&1 || true
+    sleep 1
+    sample_process raid-moved
+    capture_screenshot raid-moved
+
+    gameplay_tap reload "$reload_x" "$reload_y"
+    sleep 3
+    sample_process raid-reloaded
+    capture_screenshot raid-reloaded
+    capture_save_state raid-reloaded
+    record "gameplay-interactions-complete"
 }
 
 emit_annotations() {
@@ -317,6 +411,9 @@ else
         sample_process after-dismiss
         capture_screenshot after-dismiss
     fi
+    # Keep the menu image separate from the later gameplay images.
+    capture_screenshot startup
+    capture_gameplay_interactions
     stop_logcat
 fi
 

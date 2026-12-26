@@ -85,6 +85,69 @@ activity_lines = read("activity-logcat.txt").splitlines()
 process_monitor = read("process-monitor.csv")
 launch = read("launch.txt")
 
+
+def inventory_counts(inventory):
+    if not isinstance(inventory, dict) or not isinstance(inventory.get("entries"), list):
+        return {}
+    counts = {}
+    for entry in inventory["entries"]:
+        if not isinstance(entry, dict) or not entry.get("itemId"):
+            continue
+        item_id = str(entry["itemId"])
+        try:
+            count = int(entry.get("count", 0))
+        except (TypeError, ValueError):
+            continue
+        counts[item_id] = counts.get(item_id, 0) + count
+    return counts
+
+
+# Save snapshots are optional: release/debuggable Android packages may not
+# permit run-as. Preserve the limitation and never infer state from a missing
+# file. The payload is the Unity JSON string inside SaveEnvelope.
+save_state_lines = []
+for path in sorted(ROOT.glob("save-*.json")):
+    label = path.stem[len("save-"):]
+    status = read("save-" + label + ".status.txt").strip() or "unavailable"
+    if status != "read":
+        save_state_lines.append(label + ": save state " + status)
+        continue
+    try:
+        envelope = json.loads(path.read_text(errors="replace"))
+        payload = envelope["payload"]
+        if isinstance(payload, str):
+            payload = json.loads(payload)
+        raid = payload.get("activeRaid")
+        stash = inventory_counts(payload.get("stash"))
+        carried = inventory_counts(raid.get("carried")) if isinstance(raid, dict) else {}
+        lines = [
+            label + ": save parsed",
+            "  raidsStarted=" + str(payload.get("raidsStarted", "unknown")),
+            "  activeRaid=" + ("present" if isinstance(raid, dict) else "absent"),
+        ]
+        if isinstance(raid, dict):
+            for key in ("raidTime", "playerHealth", "playerX", "playerY", "playerZ", "weaponId", "magazine", "kills"):
+                lines.append("  " + key + "=" + str(raid.get(key, "unknown")))
+            lines.append("  carried=" + json.dumps(carried, sort_keys=True))
+        lines.append("  stashLoadout=" + json.dumps({key: stash.get(key, 0) for key in ("pistol_ammo", "smg_ammo", "bandage")}, sort_keys=True))
+        save_state_lines.extend(lines)
+    except (ValueError, TypeError, KeyError, AttributeError) as error:
+        save_state_lines.append(label + ": save parse failed: " + str(error))
+write("save-state-summary.txt", "\n".join(save_state_lines) + ("\n" if save_state_lines else ""))
+
+interaction_lines = []
+for path in sorted(ROOT.glob("interaction-*.txt")):
+    interaction_lines.append("--- " + path.name + " ---")
+    interaction_lines.append(bounded(path.read_text(errors="replace").splitlines(), limit=1800))
+for pattern in ("input-*.txt", "save-*.status.txt", "save-*.error.txt"):
+    for path in sorted(ROOT.glob(pattern)):
+        interaction_lines.append("--- " + path.name + " ---")
+        interaction_lines.append(bounded(path.read_text(errors="replace").splitlines(), limit=800))
+interaction_lines.append("--- save-state-summary.txt ---")
+interaction_lines.extend(save_state_lines or ["(no save snapshots)"])
+interaction_evidence = "\n".join(interaction_lines)
+write("interaction-evidence.txt", interaction_evidence + "\n")
+
 startup_lines = [line for line in all_lines if "DEAD-SECTOR" in line or "UnityPlayerActivity" in line]
 engine_lines = matching(all_lines, r"\b[IDEWV]\s+Unity\s*:|IL2CPP")
 engine_beyond_context = [line for line in engine_lines if "Context Type:" not in line and "JNI_OnLoad" not in line]
@@ -179,6 +242,10 @@ report.append("")
 report.append("SUMMARY")
 report.append(summary or "(no diagnosis-summary.txt; inspect raw evidence)")
 report.append("")
+report.append("GAMEPLAY INTERACTION EVIDENCE")
+report.append("Input/screenshot captures are evidence of attempted interactions, not standalone gameplay acceptance.")
+report.append(bounded(interaction_evidence.splitlines(), limit=12000, head=80, tail=80))
+report.append("")
 report.append("CLASSIFICATION")
 report.extend(classification_lines)
 report.append("")
@@ -227,7 +294,10 @@ report.append(read("package-path.txt"))
 write("report.txt", "\n".join(report) + "\n")
 
 # Screenshot statistics, ASCII previews, and OCR are separate from the pixel test.
-screenshot_labels = ["pre-launch", "launch", "startup-with-dialog", "after-dismiss", "startup"]
+screenshot_labels = [
+    "pre-launch", "launch", "startup-with-dialog", "after-dismiss", "startup",
+    "raid-enter", "raid-fire", "raid-moved", "raid-reloaded", "final",
+]
 for path in sorted((ROOT / "screenshots").glob("startup-*.png")):
     screenshot_labels.append("screenshots/" + path.stem)
 screenshot_report = []
@@ -283,6 +353,7 @@ write("overlay-evidence.txt", "\n".join(overlay_evidence) + "\n")
 # needed to classify startup and the overlay ahead of optional ASCII art.
 emit("Overlay and dismissal evidence", "\n".join(overlay_evidence))
 emit("Diagnosis summary", summary + "\n" + "\n".join(classification_lines))
+emit("Gameplay interaction evidence", interaction_evidence)
 emit("Screenshot OCR", bounded(ocr_report, limit=3000))
 emit("Unity initialization", bounded(startup_lines + engine_lines, limit=3000))
 emit("Unity initialization errors", bounded(unity_error_lines, limit=3000))
