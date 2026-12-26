@@ -8,8 +8,10 @@ import sys
 from pathlib import Path
 
 PATTERN = re.compile(
-    r"error CS\d+|error:|Build failed|Test run failed|Exception|Failed to|"
-    r"Assembly.*error|asmdef|link\.xml|license|docker",
+    r"error CS\d+|error:|Build failed|Test run failed|Exception|Failed to|failed|"
+    r"Assembly.*error|asmdef|link\.xml|license|docker|curl|wget|tar:|chmod|"
+    r"No such file|not found|unknown|invalid|unsupported|fatal|404|403|"
+    r"permission|denied|exit",
     re.IGNORECASE,
 )
 
@@ -31,11 +33,15 @@ def escape(value: str) -> str:
 def main() -> int:
     matches: list[str] = []
     for path_text in sys.argv[1:]:
-        for path in files_for(path_text):
+        paths = files_for(path_text)
+        if not paths:
+            matches.append(f"{path_text}: supplied log path does not exist or has no supported files")
+        for path in paths:
             try:
                 # Bound memory use on a failed Unity import/build log.
                 text = path.read_text(encoding="utf-8", errors="replace")[-2_000_000:]
-            except OSError:
+            except OSError as exc:
+                matches.append(f"{path}: unable to read log: {exc}")
                 continue
             lines = text.splitlines()
             selected = [
@@ -46,11 +52,16 @@ def main() -> int:
             # Keep both the first and last diagnostics; compiler errors are often
             # separated from the final build failure by thousands of import lines.
             chosen = selected[:20] + selected[-20:]
+            if not chosen:
+                # A launcher can fail before Unity starts (for example while
+                # downloading the CLI). Preserve a bounded tail in that case.
+                chosen = list(enumerate(lines[-40:], max(1, len(lines) - 39)))
             seen: set[int] = set()
             for number, line in chosen:
-                if number in seen:
+                if number in seen or not line.strip():
                     continue
                 seen.add(number)
+                line = line.strip()
                 if len(line) > 500:
                     line = line[:500] + "..."
                 matches.append(f"{path}:{number}: {line}")
