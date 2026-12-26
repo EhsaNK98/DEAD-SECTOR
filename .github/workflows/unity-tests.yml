@@ -17,7 +17,6 @@ on:
 
 permissions:
   contents: read
-  checks: write
 
 jobs:
   test:
@@ -38,27 +37,35 @@ jobs:
             exit 1
           fi
       - name: Run Unity EditMode and PlayMode tests
-        uses: game-ci/unity-test-runner@v4
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
           UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
-        with:
-          projectPath: .
-          unityVersion: 6000.0.23f1
-          cliVersion: v0.1.85
-          testMode: all
-          coverageEnabled: false
-          artifactsPath: test-results
+        run: |
+          set +e
+          rm -rf /tmp/dead-sector-game-ci
+          mkdir -p /tmp/dead-sector-game-ci
+          {
+            curl -fL --retry 3 https://github.com/game-ci/cli/releases/download/v0.1.85/game-ci-linux-x64.tar.gz -o /tmp/dead-sector-game-ci.tar.gz &&
+            tar -xzf /tmp/dead-sector-game-ci.tar.gz -C /tmp/dead-sector-game-ci &&
+            chmod +x /tmp/dead-sector-game-ci/game-ci &&
+            /tmp/dead-sector-game-ci/game-ci test --docker --dockerShmSize=1025m --engine=unity . \
+              '--testPlatforms=playmode;editmode;COMBINE_RESULTS' \
+              --engineVersion=6000.0.23f1 --no-coverageEnabled --artifactsPath=test-results
+          } > unity-test-cli.log 2>&1
+          status=$?
+          exit "$status"
       - name: Report bounded Unity diagnostics
         if: always()
-        run: python3 tools/report_unity_diagnostics.py test-results
+        run: python3 tools/report_unity_diagnostics.py unity-test-cli.log test-results
       - name: Upload Unity test results
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: DEAD-SECTOR-Unity-Test-Results
-          path: test-results/
+          path: |
+            test-results/
+            unity-test-cli.log
           if-no-files-found: warn
           retention-days: 14
