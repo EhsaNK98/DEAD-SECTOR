@@ -40,6 +40,7 @@ def main() -> int:
         "Packages/manifest.json",
         "ProjectSettings/ProjectVersion.txt",
         "ProjectSettings/ProjectSettings.asset",
+        "ProjectSettings/TagManager.asset",
         "ProjectSettings/EditorBuildSettings.asset",
         "Assets/Scenes/Main.unity",
         "Assets/Scripts/GameRuntime.cs",
@@ -80,6 +81,25 @@ def main() -> int:
 
     version = (ROOT / "ProjectSettings/ProjectVersion.txt").read_text(encoding="utf-8") if (ROOT / "ProjectSettings/ProjectVersion.txt").is_file() else ""
     require(version.startswith("m_EditorVersion: 6000."), "Project is not configured for Unity 6")
+
+    tag_manager_path = ROOT / "ProjectSettings/TagManager.asset"
+    if tag_manager_path.is_file():
+        layers: list[str] = []
+        in_layers = False
+        for line in tag_manager_path.read_text(encoding="utf-8").splitlines():
+            if line.strip() == "layers:":
+                in_layers = True
+                continue
+            if not in_layers:
+                continue
+            if line.startswith("  -"):
+                layers.append(line[3:].strip())
+            elif line.startswith("  "):
+                break
+        expected_layers = {0: "Default", 9: "Player", 10: "Infected"}
+        for index, name in expected_layers.items():
+            require(len(layers) > index and layers[index] == name,
+                    f"TagManager layer {index} must be {name}; found {layers[index] if len(layers) > index else '<missing>'}")
 
     if ERRORS:
         print("DEAD-SECTOR source validation failed:", file=sys.stderr)

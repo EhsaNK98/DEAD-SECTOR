@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - 'Assets/**'
+      - '!Assets/Tests/**'
       - 'Packages/**'
       - 'ProjectSettings/**'
       - '.github/workflows/android.yml'
