@@ -7,7 +7,9 @@ APK_DIR="${1:-apk}"
 OUT_DIR="${2:-emulator-diagnostics}"
 BUILD_RUN_ID="${3:-unknown}"
 PACKAGE="com.deadsector.game"
-MAX_STARTUP_SECONDS="${MAX_STARTUP_SECONDS:-90}"
+# SwiftShader can take longer than 90 seconds to initialize on a busy runner.
+# Keep the observation window explicit; this changes diagnostics, not the game.
+MAX_STARTUP_SECONDS="${MAX_STARTUP_SECONDS:-180}"
 POLL_SECONDS="${POLL_SECONDS:-3}"
 mkdir -p "$OUT_DIR/screenshots"
 APK="$(find "$APK_DIR" -type f -name '*.apk' -print -quit 2>/dev/null)"
