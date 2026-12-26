@@ -17,6 +17,7 @@ on:
 
 permissions:
   contents: read
+  checks: write
 
 jobs:
   test:
@@ -46,9 +47,13 @@ jobs:
         with:
           projectPath: .
           unityVersion: 6000.0.23f1
+          cliVersion: v0.1.85
           testMode: all
           coverageEnabled: false
           artifactsPath: test-results
+      - name: Report bounded Unity diagnostics
+        if: always()
+        run: python3 tools/report_unity_diagnostics.py test-results
       - name: Upload Unity test results
         if: always()
         uses: actions/upload-artifact@v4

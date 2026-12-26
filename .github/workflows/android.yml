@@ -48,6 +48,10 @@ jobs:
           androidExportType: androidPackage
           androidTargetSdkVersion: AndroidApiLevel34
           allowDirtyBuild: false
+          customParameters: '-logFile /github/workspace/unity-android.log'
+      - name: Report bounded Unity diagnostics
+        if: always()
+        run: python3 tools/report_unity_diagnostics.py unity-android.log
       - name: Upload Android APK artifact
         uses: actions/upload-artifact@v4
         with:
@@ -55,3 +59,11 @@ jobs:
           path: build/Android/*.apk
           if-no-files-found: error
           retention-days: 30
+      - name: Upload Unity build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: DEAD-SECTOR-Unity-Build-Log
+          path: unity-android.log
+          if-no-files-found: warn
+          retention-days: 14
