@@ -60,7 +60,7 @@ jobs:
             curl -fL --retry 3 https://github.com/game-ci/cli/releases/download/v0.1.85/game-ci-linux-x64.tar.gz -o /tmp/dead-sector-game-ci.tar.gz &&
             tar -xzf /tmp/dead-sector-game-ci.tar.gz -C /tmp/dead-sector-game-ci &&
             chmod +x /tmp/dead-sector-game-ci/game-ci &&
-            /tmp/dead-sector-game-ci/game-ci test --docker --dockerShmSize=1025m --engine=unity . \
+            timeout 20m /tmp/dead-sector-game-ci/game-ci test --docker --dockerShmSize=1025m --engine=unity . \
               '--testPlatforms=playmode;editmode;COMBINE_RESULTS' \
               --engineVersion=6000.0.23f1 --unityLicensingMethod="$licensing_method" \
               --coverageEnabled=false --artifactsPath=test-results
