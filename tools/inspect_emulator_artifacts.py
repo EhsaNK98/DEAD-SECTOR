@@ -154,6 +154,9 @@ gameplay_save_lines = []
 for name in ("interaction-status.txt", "interaction-coordinates.txt"):
     value = read(name).strip()
     gameplay_save_lines.append(name + "=" + (value or "not captured"))
+save_access = read("save-access.txt").strip()
+if save_access:
+    gameplay_save_lines.append("save-access:\n" + save_access)
 for line in read("timeline.txt").splitlines():
     if any(term in line for term in ("input:", "gameplay-interactions-complete", "main-menu-ready", "startup-timeout")):
         gameplay_save_lines.append(line)

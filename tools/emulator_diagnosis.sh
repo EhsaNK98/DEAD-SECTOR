@@ -100,6 +100,16 @@ capture_diagnostics() {
     timeout 15 adb shell dumpsys package "$PACKAGE" > "$OUT_DIR/package.txt" 2>&1 || true
     timeout 10 adb shell pm path "$PACKAGE" > "$OUT_DIR/package-path.txt" 2>&1 || true
     {
+        echo '--- shell identity ---'
+        timeout 10 adb shell id 2>&1 || true
+        echo '--- root identity ---'
+        timeout 10 adb shell su 0 id 2>&1 || true
+        echo '--- package build properties ---'
+        timeout 10 adb shell getprop ro.debuggable 2>&1 || true
+        timeout 10 adb shell getprop ro.build.type 2>&1 || true
+        timeout 10 adb shell getprop ro.secure 2>&1 || true
+    } > "$OUT_DIR/save-access.txt" 2>&1 || true
+    {
         timeout 10 adb shell getprop ro.product.cpu.abi
         timeout 10 adb shell getprop ro.product.cpu.abilist
         timeout 10 adb shell getprop ro.dalvik.vm.native.bridge
@@ -201,7 +211,8 @@ capture_save_state() {
         timeout 10 adb shell cat "$save_path" > "$OUT_DIR/save-$label.json" 2>> "$OUT_DIR/save-$label.error.txt" || true
     fi
     if ! grep -q '"payload"' "$OUT_DIR/save-$label.json"; then
-        timeout 10 adb shell su -c "cat $save_path" > "$OUT_DIR/save-$label.json" 2>> "$OUT_DIR/save-$label.error.txt" || true
+        # AOSP su accepts `su [UID] [COMMAND]`; it does not accept `-c`.
+        timeout 10 adb shell su 0 cat "$save_path" > "$OUT_DIR/save-$label.json" 2>> "$OUT_DIR/save-$label.error.txt" || true
     fi
     if grep -q '"payload"' "$OUT_DIR/save-$label.json"; then
         printf 'read\n' > "$OUT_DIR/save-$label.status.txt"
