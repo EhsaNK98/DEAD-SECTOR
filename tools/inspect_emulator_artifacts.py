@@ -148,6 +148,26 @@ interaction_lines.extend(save_state_lines or ["(no save snapshots)"])
 interaction_evidence = "\n".join(interaction_lines)
 write("interaction-evidence.txt", interaction_evidence + "\n")
 
+# Keep a small, high-signal summary for GitHub annotations. The full input,
+# screenshot, and save extracts remain in the artifact; annotations are capped.
+gameplay_save_lines = []
+for name in ("interaction-status.txt", "interaction-coordinates.txt"):
+    value = read(name).strip()
+    gameplay_save_lines.append(name + "=" + (value or "not captured"))
+for line in read("timeline.txt").splitlines():
+    if any(term in line for term in ("input:", "gameplay-interactions-complete", "main-menu-ready", "startup-timeout")):
+        gameplay_save_lines.append(line)
+for path in sorted(ROOT.glob("save-*.status.txt")):
+    label = path.name[len("save-"):-len(".status.txt")]
+    gameplay_save_lines.append("save-" + label + "=" + (path.read_text(errors="replace").strip() or "unavailable"))
+for path in sorted(ROOT.glob("input-*.txt")):
+    value = path.read_text(errors="replace").strip()
+    if value:
+        gameplay_save_lines.append(path.stem + ": " + value)
+gameplay_save_lines.extend(save_state_lines or ["save-state=not captured"])
+gameplay_save_evidence = "\n".join(gameplay_save_lines)
+write("gameplay-save-summary.txt", gameplay_save_evidence + "\n")
+
 startup_lines = [line for line in all_lines if "DEAD-SECTOR" in line or "UnityPlayerActivity" in line]
 engine_lines = matching(all_lines, r"\b[IDEWV]\s+Unity\s*:|IL2CPP")
 engine_beyond_context = [line for line in engine_lines if "Context Type:" not in line and "JNI_OnLoad" not in line]
@@ -245,6 +265,9 @@ report.append("")
 report.append("GAMEPLAY INTERACTION EVIDENCE")
 report.append("Input/screenshot captures are evidence of attempted interactions, not standalone gameplay acceptance.")
 report.append(bounded(interaction_evidence.splitlines(), limit=12000, head=80, tail=80))
+report.append("")
+report.append("GAMEPLAY AND SAVE SUMMARY")
+report.append(gameplay_save_evidence or "(no interaction or save evidence)")
 report.append("")
 report.append("CLASSIFICATION")
 report.extend(classification_lines)
@@ -349,10 +372,11 @@ for name in ("window-before-dismiss.txt", "window-after-dismiss.txt"):
     overlay_evidence.append(bounded(matching(read(name).splitlines(), r"ImmersiveModeConfirmation|com\.deadsector|UnityPlayerActivity|mCurrentFocus|mFocusedApp|mIsVisible|Visibility"), limit=5000, head=20, tail=20))
 write("overlay-evidence.txt", "\n".join(overlay_evidence) + "\n")
 
-# GitHub exposes a bounded number of warning annotations. Put the evidence
-# needed to classify startup and the overlay ahead of optional ASCII art.
-emit("Overlay and dismissal evidence", "\n".join(overlay_evidence))
+# GitHub exposes a bounded number of warning annotations. Put interaction and
+# save evidence first; the complete report remains in the uploaded artifact.
+emit("Gameplay and save evidence", bounded(gameplay_save_evidence.splitlines(), limit=3000, head=30, tail=30))
 emit("Diagnosis summary", summary + "\n" + "\n".join(classification_lines))
+emit("Overlay and dismissal evidence", "\n".join(overlay_evidence))
 emit("App logcat tail", bounded(app_lines[-120:], limit=2500, head=20, tail=20))
 emit("App logcat startup", bounded(app_lines[:120], limit=2500, head=20, tail=20))
 emit("APK and device ABI", bounded([read("apk-native-contents.txt"), read("device-abi.txt"), read("package-path.txt")], limit=3000))
