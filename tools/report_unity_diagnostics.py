@@ -17,7 +17,7 @@ PATTERN = re.compile(
     re.IGNORECASE,
 )
 ERROR_PATTERN = re.compile(
-    r"error CS\d+|error:|Build failed|Test run failed|Run failure|Exception|Failed to|"
+    r"error CS\d+|error:|Build failed|Test run failed|Run failure|failed test|Exception|Failed to|"
     r"Assertion failed|Assert\..*failed|fatal|Unknown argument|curl:|wget:|tar:|chmod:|"
     r"No such file|Permission denied|Process completed with exit code [1-9]|"
     r"Unexpected exit code|supplied log path|unable to read log",
