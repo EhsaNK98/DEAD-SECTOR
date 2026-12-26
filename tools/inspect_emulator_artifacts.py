@@ -164,6 +164,16 @@ for path in sorted(ROOT.glob("input-*.txt")):
     value = path.read_text(errors="replace").strip()
     if value:
         gameplay_save_lines.append(path.stem + ": " + value)
+for path in sorted(ROOT.glob("save-*.error.txt")):
+    value = path.read_text(errors="replace").strip()
+    if value:
+        gameplay_save_lines.append(path.stem + ": " + value[:800])
+for path in sorted(ROOT.glob("save-*.json")):
+    label = path.stem[len("save-"):]
+    if read("save-" + label + ".status.txt").strip() != "read":
+        value = path.read_text(errors="replace").strip()
+        if value:
+            gameplay_save_lines.append(path.stem + " response: " + value[:500])
 gameplay_save_lines.extend(save_state_lines or ["save-state=not captured"])
 gameplay_save_evidence = "\n".join(gameplay_save_lines)
 write("gameplay-save-summary.txt", gameplay_save_evidence + "\n")
@@ -375,13 +385,13 @@ write("overlay-evidence.txt", "\n".join(overlay_evidence) + "\n")
 # GitHub exposes a bounded number of warning annotations. Put interaction and
 # save evidence first; the complete report remains in the uploaded artifact.
 emit("Gameplay and save evidence", bounded(gameplay_save_evidence.splitlines(), limit=3000, head=30, tail=30))
+emit("Screenshot OCR", bounded(ocr_report, limit=1800, head=20, tail=20))
 emit("Diagnosis summary", summary + "\n" + "\n".join(classification_lines))
 emit("Overlay and dismissal evidence", "\n".join(overlay_evidence))
 emit("App logcat tail", bounded(app_lines[-120:], limit=2500, head=20, tail=20))
 emit("App logcat startup", bounded(app_lines[:120], limit=2500, head=20, tail=20))
 emit("APK and device ABI", bounded([read("apk-native-contents.txt"), read("device-abi.txt"), read("package-path.txt")], limit=3000))
 emit("Gameplay interaction evidence", interaction_evidence)
-emit("Screenshot OCR", bounded(ocr_report, limit=3000))
 emit("Unity initialization", bounded(startup_lines + engine_lines, limit=3000))
 emit("Unity initialization errors", bounded(unity_error_lines, limit=3000))
 emit("App exceptions and native crashes", bounded(java_crash_lines + app_crash_lines, limit=3000))
