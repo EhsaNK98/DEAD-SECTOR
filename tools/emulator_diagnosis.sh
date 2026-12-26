@@ -354,7 +354,9 @@ else
     # Clear before launch and retain every buffer, including crash and system logs.
     timeout 20 adb logcat -b all -c > "$OUT_DIR/logcat-clear.txt" 2>&1 || true
     rm -f "$OUT_DIR/logcat-live.txt" "$OUT_DIR/logcat-error.txt" "$OUT_DIR/logcat.txt"
-    timeout 20 adb logcat -b all -v threadtime > "$OUT_DIR/logcat-live.txt" 2> "$OUT_DIR/logcat-error.txt" &
+    # This is a continuous stream, not a bounded dump. stop_logcat() owns its
+    # lifetime; wrapping it in `timeout 20` hides later Unity initialization.
+    adb logcat -b all -v threadtime > "$OUT_DIR/logcat-live.txt" 2> "$OUT_DIR/logcat-error.txt" &
     LOGCAT_PID=$!
     printf '%s\n' "$LOGCAT_PID" > "$OUT_DIR/logcat-process.pid"
     record "logcat-started:pid=$LOGCAT_PID"
