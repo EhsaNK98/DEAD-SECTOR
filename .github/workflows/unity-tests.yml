@@ -52,7 +52,7 @@ jobs:
             chmod +x /tmp/dead-sector-game-ci/game-ci &&
             /tmp/dead-sector-game-ci/game-ci test --docker --dockerShmSize=1025m --engine=unity . \
               '--testPlatforms=playmode;editmode;COMBINE_RESULTS' \
-              --engineVersion=6000.0.23f1 --no-coverageEnabled --artifactsPath=test-results
+              --engineVersion=6000.0.23f1 --coverageEnabled=false --artifactsPath=test-results
           } > unity-test-cli.log 2>&1
           status=$?
           exit "$status"
