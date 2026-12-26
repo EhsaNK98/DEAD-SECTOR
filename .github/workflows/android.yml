@@ -55,7 +55,7 @@ jobs:
             curl -fL --retry 3 https://github.com/game-ci/cli/releases/download/v0.1.85/game-ci-linux-x64.tar.gz -o /tmp/dead-sector-android-game-ci.tar.gz &&
             tar -xzf /tmp/dead-sector-android-game-ci.tar.gz -C /tmp/dead-sector-android-game-ci &&
             chmod +x /tmp/dead-sector-android-game-ci/game-ci &&
-            /tmp/dead-sector-android-game-ci/game-ci build --engine=unity . \
+            timeout 20m /tmp/dead-sector-android-game-ci/game-ci build --engine=unity . \
               --targetPlatform=Android --engineVersion=6000.0.23f1 \
               --unityLicensingMethod="$licensing_method" \
               --buildName=DEAD-SECTOR --buildsPath=build \
