@@ -353,6 +353,7 @@ write("overlay-evidence.txt", "\n".join(overlay_evidence) + "\n")
 # needed to classify startup and the overlay ahead of optional ASCII art.
 emit("Overlay and dismissal evidence", "\n".join(overlay_evidence))
 emit("Diagnosis summary", summary + "\n" + "\n".join(classification_lines))
+emit("App-specific logcat", bounded(app_lines, limit=6000, head=100, tail=100))
 emit("APK and device ABI", bounded([read("apk-native-contents.txt"), read("device-abi.txt"), read("package-path.txt")], limit=3000))
 emit("Gameplay interaction evidence", interaction_evidence)
 emit("Screenshot OCR", bounded(ocr_report, limit=3000))
