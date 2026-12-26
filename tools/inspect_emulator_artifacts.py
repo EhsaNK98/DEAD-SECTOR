@@ -165,7 +165,7 @@ write("classification.txt", "\n".join(classification_lines) + "\n")
 
 # Copy extracted logs so the inspection artifact retains complete app-specific
 # evidence even when GitHub annotations are truncated.
-for name in ("app-logcat.txt", "unity-logcat.txt", "crash-logcat.txt", "activity-logcat.txt", "process-monitor.csv", "tombstones.txt"):
+for name in ("app-logcat.txt", "unity-logcat.txt", "crash-logcat.txt", "activity-logcat.txt", "process-monitor.csv", "tombstones.txt", "dismiss.txt", "window-before-dismiss.txt", "window-after-dismiss.txt"):
     if (ROOT / name).exists():
         shutil.copyfile(ROOT / name, OUT / name)
 
@@ -201,11 +201,14 @@ report.append(read("tombstones.txt")[:12000] or "(none captured)")
 report.append("")
 report.append("ACTIVITY AND PROCESS LIFECYCLE")
 report.append(bounded(activity_lines, limit=12000, head=40, tail=40))
-for name in ("activity-launch.txt", "activity-final.txt", "window-launch.txt", "window-final.txt", "processes-launch.txt", "processes-final.txt"):
-    selected = matching(read(name).splitlines(), r"com\.deadsector|UnityPlayerActivity|Status:|Resume|Pause|Destroy|kill|ANR|ImmersiveModeConfirmation")
+for name in ("activity-launch.txt", "activity-final.txt", "window-launch.txt", "window-final.txt", "processes-launch.txt", "processes-final.txt", "window-before-dismiss.txt", "window-after-dismiss.txt"):
+    selected = matching(read(name).splitlines(), r"com\.deadsector|UnityPlayerActivity|Status:|Resume|Pause|Destroy|kill|ANR|ImmersiveModeConfirmation|mCurrentFocus|mFocusedApp|mIsVisible|Visibility|Surface")
     if selected:
         report.append("--- " + name + " ---")
         report.append(bounded(selected, limit=5000, head=20, tail=20))
+if read("dismiss.txt").strip():
+    report.append("--- dismiss.txt ---")
+    report.append(read("dismiss.txt"))
 report.append("")
 report.append("LOGCAPTURE INTEGRITY")
 report.append("live_logcat_lines=%d" % len(live_lines))
@@ -224,6 +227,7 @@ screenshot_labels = ["pre-launch", "launch", "startup-with-dialog", "after-dismi
 for path in sorted((ROOT / "screenshots").glob("startup-*.png")):
     screenshot_labels.append("screenshots/" + path.stem)
 screenshot_report = []
+ocr_report = []
 for label in screenshot_labels:
     path = ROOT / (label + ".png")
     if not path.exists() and (ROOT / "screenshots" / (label + ".png")).exists():
@@ -250,16 +254,34 @@ for label in screenshot_labels:
         except subprocess.TimeoutExpired:
             text = "OCR timed out"
         write(safe_name + "-ocr.txt", text + "\n")
-        screenshot_report.append("OCR:\n" + text)
+        ocr_report.append("--- %s ---\n%s" % (label, text))
     else:
-        screenshot_report.append("OCR unavailable: tesseract is not installed")
-write("screenshots.txt", "\n".join(screenshot_report) + "\n")
+        ocr_report.append("--- %s: OCR unavailable; tesseract is not installed ---" % label)
+write("screenshots.txt", "\n".join(screenshot_report + ocr_report) + "\n")
+ocr_text = "\n".join(ocr_report)
+overlay_terms = ("Viewing full screen", "To exit, swipe down from the top", "Got it")
+menu_terms = ("OFFLINE", "SINGLE PLAYER", "Vertical slice", "QUIT GAME")
+overlay_evidence = [
+    "OVERLAY_TEXT_STILL_PRESENT=" + ("yes" if any(term in ocr_text for term in overlay_terms) else "no"),
+    "GAME_MENU_TEXT_OCR_OBSERVED=" + ("yes" if any(term in ocr_text for term in menu_terms) else "no"),
+    "NOTE=OCR text is evidence of rendered text, not proof of interactive gameplay or overlay dismissal.",
+    "--- OCR lines matching confirmation/menu markers ---",
+]
+overlay_evidence.extend(line for line in ocr_text.splitlines() if any(term.lower() in line.lower() for term in overlay_terms + menu_terms))
+overlay_evidence.append("--- dismiss command output ---")
+overlay_evidence.append(read("dismiss.txt") or "(none captured)")
+for name in ("window-before-dismiss.txt", "window-after-dismiss.txt"):
+    overlay_evidence.append("--- " + name + " ---")
+    overlay_evidence.append(bounded(matching(read(name).splitlines(), r"ImmersiveModeConfirmation|com\.deadsector|UnityPlayerActivity|mCurrentFocus|mFocusedApp|mIsVisible|Visibility"), limit=5000, head=20, tail=20))
+write("overlay-evidence.txt", "\n".join(overlay_evidence) + "\n")
 
 emit("Diagnosis summary", summary + "\n" + "\n".join(classification_lines))
 emit("Process monitor", process_monitor + "\n" + read("app-pid.txt"))
 emit("Unity initialization", bounded(startup_lines + engine_lines, limit=3000))
 emit("App exceptions and native crashes", bounded(java_crash_lines + app_crash_lines, limit=3000))
 emit("Activity and process lifecycle", bounded(activity_lines, limit=3000))
-emit("Screenshot OCR and pixels", bounded(screenshot_report, limit=3000))
+emit("Screenshot OCR", bounded(ocr_report, limit=3000))
+emit("Screenshot pixels and ASCII", bounded(screenshot_report, limit=3000))
+emit("Overlay and dismissal evidence", "\n".join(overlay_evidence))
 emit("APK and device ABI", bounded([read("apk-native-contents.txt"), read("device-abi.txt"), read("package-path.txt")], limit=3000))
 print("::notice title=Inspection complete::Reports written to inspection/; original diagnostics remain in DEAD-SECTOR-Emulator-Diagnostics.")
