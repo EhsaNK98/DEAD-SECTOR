@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import re
 import sys
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 PATTERN = re.compile(
@@ -28,6 +29,34 @@ def files_for(path_text: str) -> list[Path]:
 
 def escape(value: str) -> str:
     return value.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+
+def xml_failures(path: Path, text: str) -> list[str]:
+    """Extract concise failed-test messages without dumping a whole result XML."""
+    try:
+        root = ET.fromstring(text)
+    except ET.ParseError:
+        return []
+    failures: list[str] = []
+    for case in root.iter("test-case"):
+        result = case.attrib.get("result", "")
+        if "fail" not in result.lower() and "error" not in result.lower():
+            continue
+        name = case.attrib.get("fullname") or case.attrib.get("name") or "unnamed test"
+        details: list[str] = []
+        for tag in ("message", "stack-trace"):
+            node = case.find(".//" + tag)
+            if node is not None:
+                value = " ".join("".join(node.itertext()).split())
+                if value:
+                    details.append(value)
+        detail = " | ".join(details) or "no failure message was reported"
+        if len(detail) > 700:
+            detail = detail[:700] + "..."
+        failures.append(f"{path}: failed test {name}: {detail}")
+        if len(failures) >= 3:
+            break
+    return failures
 
 
 def main() -> int:
@@ -65,7 +94,7 @@ def main() -> int:
             else:
                 # A launcher can fail before Unity starts. Preserve a bounded tail.
                 chosen = list(enumerate(lines[-20:], max(1, len(lines) - 19)))
-            group: list[str] = []
+            group: list[str] = xml_failures(path, text) if path.suffix.lower() == ".xml" else []
             seen: set[int] = set()
             for number, line in chosen:
                 if number in seen or not line.strip():
