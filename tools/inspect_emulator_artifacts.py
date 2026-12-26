@@ -111,6 +111,7 @@ app_crash_lines = matching(
     r"(?:SIGSEGV|signal 11|backtrace).*com\.deadsector\.game",
 )
 java_crash_lines = matching(all_lines, r"FATAL EXCEPTION|AndroidRuntime.*(?:Exception|Error)|NullReferenceException|UnsatisfiedLinkError|NoClassDefFoundError")
+unity_error_lines = matching(all_lines, r"Can't add component|Unity.*(?:error|failed|missing)|Shader.*(?:error|failed|missing)|DEAD-SECTOR.*failed")
 native_crash = bool(app_crash_lines) or any("UnityMain" in line for line in crash_lines)
 shader_errors = matching(all_lines, r"DEAD-SECTOR could not find a supported shader")
 
@@ -187,6 +188,9 @@ report.append("PID files: " + ", ".join(path.name for path in sorted(ROOT.glob("
 report.append("")
 report.append("UNITY INITIALIZATION AND STARTUP")
 report.append(bounded(startup_lines + engine_lines, limit=12000, head=40, tail=40))
+report.append("")
+report.append("UNITY INITIALIZATION ERRORS")
+report.append(bounded(unity_error_lines, limit=12000, head=40, tail=40))
 report.append("")
 report.append("APP-SPECIFIC LOGCAT")
 report.append("Complete extract: inspection/app-logcat.txt")
@@ -275,13 +279,16 @@ for name in ("window-before-dismiss.txt", "window-after-dismiss.txt"):
     overlay_evidence.append(bounded(matching(read(name).splitlines(), r"ImmersiveModeConfirmation|com\.deadsector|UnityPlayerActivity|mCurrentFocus|mFocusedApp|mIsVisible|Visibility"), limit=5000, head=20, tail=20))
 write("overlay-evidence.txt", "\n".join(overlay_evidence) + "\n")
 
-emit("Diagnosis summary", summary + "\n" + "\n".join(classification_lines))
-emit("Process monitor", process_monitor + "\n" + read("app-pid.txt"))
-emit("Unity initialization", bounded(startup_lines + engine_lines, limit=3000))
-emit("App exceptions and native crashes", bounded(java_crash_lines + app_crash_lines, limit=3000))
-emit("Activity and process lifecycle", bounded(activity_lines, limit=3000))
-emit("Screenshot OCR", bounded(ocr_report, limit=3000))
-emit("Screenshot pixels and ASCII", bounded(screenshot_report, limit=3000))
+# GitHub exposes a bounded number of warning annotations. Put the evidence
+# needed to classify startup and the overlay ahead of optional ASCII art.
 emit("Overlay and dismissal evidence", "\n".join(overlay_evidence))
+emit("Diagnosis summary", summary + "\n" + "\n".join(classification_lines))
+emit("Screenshot OCR", bounded(ocr_report, limit=3000))
+emit("Unity initialization", bounded(startup_lines + engine_lines, limit=3000))
+emit("Unity initialization errors", bounded(unity_error_lines, limit=3000))
+emit("App exceptions and native crashes", bounded(java_crash_lines + app_crash_lines, limit=3000))
+emit("Process monitor", process_monitor + "\n" + read("app-pid.txt"))
+emit("Activity and process lifecycle", bounded(activity_lines, limit=3000))
 emit("APK and device ABI", bounded([read("apk-native-contents.txt"), read("device-abi.txt"), read("package-path.txt")], limit=3000))
+emit("Screenshot pixels and ASCII", bounded(screenshot_report, limit=3000))
 print("::notice title=Inspection complete::Reports written to inspection/; original diagnostics remain in DEAD-SECTOR-Emulator-Diagnostics.")
