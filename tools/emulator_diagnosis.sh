@@ -335,6 +335,15 @@ if ! timeout 60 adb wait-for-device; then
     echo "::error::adb could not connect to the emulator"
     exit 1
 fi
+# adb wait-for-device can return before Android has finished booting. In that
+# state the launcher can ANR and hide the Unity activity behind a system dialog.
+if ! timeout 180 adb shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done' > "$OUT_DIR/boot-wait.txt" 2>&1; then
+    echo "::error::Android did not report sys.boot_completed"
+    exit 1
+fi
+timeout 30 adb shell input keyevent KEYCODE_WAKEUP > "$OUT_DIR/boot-wake.txt" 2>&1 || true
+timeout 30 adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > "$OUT_DIR/boot-dialogs.txt" 2>&1 || true
+record "boot-completed"
 if ! timeout 120 adb install -r "$APK"; then
     echo "::error::APK installation failed"
     STATUS=1
