@@ -9,10 +9,16 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 PATTERN = re.compile(
-    r"error CS\d+|error:|Build failed|Test run failed|Exception|Failed to|failed|"
+    r"error CS\d+|error:|Build failed|Test run failed|Exception|Failed to|\bfailed\b|"
     r"Assembly.*error|asmdef|link\.xml|license|docker|curl|wget|tar:|chmod|"
-    r"No such file|not found|unknown|invalid|unsupported|fatal|404|403|"
-    r"permission|denied|exit",
+    r"No such file|not found|unknown|invalid|unsupported|fatal|\b(?:404|403)\b|"
+    r"permission|denied|\bexit\b",
+    re.IGNORECASE,
+)
+ERROR_PATTERN = re.compile(
+    r"error CS\d+|error:|Build failed|Test run failed|Exception|Failed to|\bfailed\b|"
+    r"fatal|Unknown argument|curl:|wget:|tar:|chmod:|No such file|Permission denied|"
+    r"Process completed with exit code [1-9]|supplied log path|unable to read log",
     re.IGNORECASE,
 )
 
@@ -29,6 +35,12 @@ def files_for(path_text: str) -> list[Path]:
 
 def escape(value: str) -> str:
     return value.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+
+def is_error(match: str) -> bool:
+    if 'failed="0"' in match or 'result="Passed"' in match:
+        return False
+    return bool(ERROR_PATTERN.search(match))
 
 
 def xml_failures(path: Path, text: str) -> list[str]:
@@ -79,6 +91,7 @@ def main() -> int:
                 (number, line.strip())
                 for number, line in enumerate(lines, 1)
                 if PATTERN.search(line) and line.strip()
+                and 'failed="0"' not in line and 'result="Passed"' not in line
             ]
             if selected:
                 # Alternate beginning and end so a bounded round-robin still
@@ -123,7 +136,8 @@ def main() -> int:
         index += 1
 
     for match in matches:
-        print("::error title=Unity diagnostic::" + escape(match))
+        level = "error" if is_error(match) else "warning"
+        print(f"::{level} title=Unity diagnostic::" + escape(match))
 
     summary = "### Bounded Unity diagnostics\n\n" + (
         "\n".join(matches) if matches else "No matching Unity error lines were found in the supplied logs."
