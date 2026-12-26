@@ -31,17 +31,19 @@ def escape(value: str) -> str:
 
 
 def main() -> int:
-    matches: list[str] = []
+    # Keep each log represented. A single global tail would hide activation
+    # errors in the CLI log when test-result logs are processed afterwards.
+    groups: list[list[str]] = []
     for path_text in sys.argv[1:]:
         paths = files_for(path_text)
         if not paths:
-            matches.append(f"{path_text}: supplied log path does not exist or has no supported files")
+            groups.append([f"{path_text}: supplied log path does not exist or has no supported files"])
         for path in paths:
             try:
                 # Bound memory use on a failed Unity import/build log.
                 text = path.read_text(encoding="utf-8", errors="replace")[-2_000_000:]
             except OSError as exc:
-                matches.append(f"{path}: unable to read log: {exc}")
+                groups.append([f"{path}: unable to read log: {exc}"])
                 continue
             lines = text.splitlines()
             selected = [
@@ -49,13 +51,21 @@ def main() -> int:
                 for number, line in enumerate(lines, 1)
                 if PATTERN.search(line) and line.strip()
             ]
-            # Keep both the first and last diagnostics; compiler errors are often
-            # separated from the final build failure by thousands of import lines.
-            chosen = selected[:20] + selected[-20:]
-            if not chosen:
-                # A launcher can fail before Unity starts (for example while
-                # downloading the CLI). Preserve a bounded tail in that case.
-                chosen = list(enumerate(lines[-40:], max(1, len(lines) - 39)))
+            if selected:
+                # Alternate beginning and end so a bounded round-robin still
+                # includes both early activation errors and final compiler errors.
+                first = selected[:10]
+                last = selected[-10:]
+                chosen = []
+                for index in range(10):
+                    if index < len(first):
+                        chosen.append(first[index])
+                    if index < len(last):
+                        chosen.append(last[index])
+            else:
+                # A launcher can fail before Unity starts. Preserve a bounded tail.
+                chosen = list(enumerate(lines[-20:], max(1, len(lines) - 19)))
+            group: list[str] = []
             seen: set[int] = set()
             for number, line in chosen:
                 if number in seen or not line.strip():
@@ -64,14 +74,30 @@ def main() -> int:
                 line = line.strip()
                 if len(line) > 500:
                     line = line[:500] + "..."
-                matches.append(f"{path}:{number}: {line}")
+                group.append(f"{path}:{number}: {line}")
+            if group:
+                groups.append(group)
 
-    # Newest useful diagnostics first, with a hard annotation cap.
-    for match in matches[-40:]:
+    # Round-robin across files with a hard annotation cap.
+    matches: list[str] = []
+    index = 0
+    while len(matches) < 40:
+        added = False
+        for group in groups:
+            if index < len(group):
+                matches.append(group[index])
+                added = True
+                if len(matches) >= 40:
+                    break
+        if not added:
+            break
+        index += 1
+
+    for match in matches:
         print("::error title=Unity diagnostic::" + escape(match))
 
     summary = "### Bounded Unity diagnostics\n\n" + (
-        "\n".join(matches[-40:]) if matches else "No matching Unity error lines were found in the supplied logs."
+        "\n".join(matches) if matches else "No matching Unity error lines were found in the supplied logs."
     )
     summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary_path:
