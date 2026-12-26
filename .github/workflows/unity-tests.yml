@@ -15,6 +15,10 @@ on:
       - 'ProjectSettings/**'
       - '.github/workflows/unity-tests.yml'
 
+concurrency:
+  group: dead-sector-unity-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: read
 
@@ -44,6 +48,12 @@ jobs:
           UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
         run: |
           set +e
+          if [ -n "$UNITY_SERIAL" ]; then
+            licensing_method=serial
+          else
+            licensing_method=personal
+          fi
+          echo "Unity licensing method: $licensing_method; credential values are not printed."
           rm -rf /tmp/dead-sector-game-ci
           mkdir -p /tmp/dead-sector-game-ci
           {
@@ -52,7 +62,8 @@ jobs:
             chmod +x /tmp/dead-sector-game-ci/game-ci &&
             /tmp/dead-sector-game-ci/game-ci test --docker --dockerShmSize=1025m --engine=unity . \
               '--testPlatforms=playmode;editmode;COMBINE_RESULTS' \
-              --engineVersion=6000.0.23f1 --coverageEnabled=false --artifactsPath=test-results
+              --engineVersion=6000.0.23f1 --unityLicensingMethod="$licensing_method" \
+              --coverageEnabled=false --artifactsPath=test-results
           } > unity-test-cli.log 2>&1
           status=$?
           exit "$status"

@@ -9,6 +9,10 @@ on:
       - 'ProjectSettings/**'
       - '.github/workflows/android.yml'
 
+concurrency:
+  group: dead-sector-unity-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build-android:
     runs-on: ubuntu-latest
@@ -39,6 +43,12 @@ jobs:
           UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
         run: |
           set +e
+          if [ -n "$UNITY_SERIAL" ]; then
+            licensing_method=serial
+          else
+            licensing_method=personal
+          fi
+          echo "Unity licensing method: $licensing_method; credential values are not printed."
           rm -rf /tmp/dead-sector-android-game-ci
           mkdir -p /tmp/dead-sector-android-game-ci
           {
@@ -47,6 +57,7 @@ jobs:
             chmod +x /tmp/dead-sector-android-game-ci/game-ci &&
             /tmp/dead-sector-android-game-ci/game-ci build --engine=unity . \
               --targetPlatform=Android --engineVersion=6000.0.23f1 \
+              --unityLicensingMethod="$licensing_method" \
               --buildName=DEAD-SECTOR --buildsPath=build \
               --buildMethod=DeadSector.Editor.AndroidBuild.Build \
               --manualExit=true --androidExportType=androidPackage \
