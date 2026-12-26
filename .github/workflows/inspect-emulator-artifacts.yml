@@ -6,11 +6,12 @@ on:
       run_id:
         description: Emulator diagnosis run containing DEAD-SECTOR-Emulator-Diagnostics
         required: true
-        default: '51707217817'
         type: string
   push:
     paths:
       - '.github/workflows/inspect-emulator-artifacts.yml'
+      - 'tools/inspect_emulator_artifacts.py'
+      - 'tools/png_stats.py'
 
 permissions:
   actions: read
@@ -20,7 +21,7 @@ jobs:
   inspect:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - name: Download emulator diagnostics
@@ -35,130 +36,12 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq tesseract-ocr
       - name: Emit bounded startup report
-        run: |
-          python3 - <<'PY'
-          import json
-          import pathlib
-          import re
-          import shutil
-          import subprocess
-
-          root = pathlib.Path('diagnostics')
-          package = 'com.deadsector.game'
-
-          def read(name):
-              path = root / name
-              return path.read_text(errors='replace') if path.exists() else ''
-
-          def escape(value):
-              value = value.replace('\x1b', '').replace('\x00', '')
-              return value.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
-
-          def emit(title, value):
-              # Keep each annotation intact; GitHub truncates large annotations.
-              value = value.strip()
-              if len(value) > 1800:
-                  value = value[:850] + '\n... truncated ...\n' + value[-850:]
-              print('::warning title=' + escape(title) + '::' + escape(value))
-
-          def bounded_lines(lines, limit=1700):
-              lines = [line[:240] for line in lines if line.strip()]
-              value = '\n'.join(lines)
-              if len(value) <= limit:
-                  return value
-              return '\n'.join(lines[:7]) + '\n... truncated ...\n' + '\n'.join(lines[-7:])
-
-          inventory = read('apk-native-contents.txt')
-          inventory_lines = [line for line in inventory.splitlines() if line.startswith(('lib/', 'classes', 'assets/bin/'))]
-          library_lines = [line for line in inventory_lines if line.startswith('lib/')]
-          abi_counts = {}
-          for line in library_lines:
-              parts = line.split('/')
-              abi = parts[1] if len(parts) > 2 else '(unknown)'
-              abi_counts[abi] = abi_counts.get(abi, 0) + 1
-          device = read('device-abi.txt').strip()
-          package_text = read('package.txt')
-          dexopt = [line.strip() for line in package_text.splitlines() if any(term in line for term in ('primary-abi', 'x86_64:', 'arm64-v8a:', 'armeabi-v7a:'))]
-          emit('APK and device ABI', bounded_lines([
-              'APK native library counts:', json.dumps(abi_counts, sort_keys=True),
-              'APK native entries:', *(library_lines or ['(none captured)']),
-              'Device ABI:', device or '(none captured)',
-              'Package dexopt:', *(dexopt or ['(none captured)']),
-              'Package path:', read('package-path.txt').strip(),
-          ]))
-
-          processes = read('processes.txt').splitlines()
-          pid = next((line.split()[1] for line in processes if line.split() and line.split()[-1] == package), '')
-          app_lines = []
-          other_lines = []
-          for line in read('logcat.txt').splitlines():
-              lower = line.lower()
-              if pid and re.search(r'\s' + re.escape(pid) + r'\s', line):
-                  app_lines.append(line)
-              elif any(term in lower for term in ('unity', 'androidruntime', 'fatal exception', 'sigsegv', 'dlopen', 'unsatisfiedlinkerror', 'gfx api', 'vulkan', 'gles', 'egl')):
-                  other_lines.append(line)
-          emit('App and Unity Logcat', bounded_lines([
-              'App PID:', pid or '(not found)',
-              'App process lines:', *(app_lines[-18:] or ['(none captured)']),
-              'Unity/native error lines:', *(other_lines[-18:] or ['(none captured)']),
-          ]))
-
-          log_lines = read('logcat.txt').splitlines()
-          startup_markers = [line for line in log_lines if any(term in line for term in (
-              'DEAD-SECTOR', 'Unity  :', 'Unity:', 'AndroidRuntime', 'FATAL EXCEPTION',
-              'NullReferenceException', 'Missing', 'Shader', 'URP', 'Awake', 'Load profile',
-              'Main menu', 'gameplay initialization', 'camera initialization', 'UI initialization'))]
-          emit('Exact Unity startup markers', bounded_lines(startup_markers, limit=1800))
-          unity_engine_lines = [line for line in log_lines if re.search(r'\b[IDEWV]\s+Unity\s*:', line) or 'IL2CPP' in line]
-          emit('Unity engine lines', bounded_lines(unity_engine_lines, limit=1800))
-          app_process_lines = [line for line in app_lines if not any(term in line for term in (
-              'EGL_emulation', 'nativeloader', 'GraphicsEnvironment', 'audit('))]
-          emit('App process startup lines', bounded_lines(app_process_lines[:20], limit=1800))
-
-          crash_lines = [line for line in log_lines if any(term in line.lower() for term in (
-              'debug', 'unitymain', 'signal ', 'sigsegv', 'backtrace', 'androidruntime',
-              'fatal exception', 'unsatisfiedlinkerror', 'dlopen', 'libc', 'libunity',
-              'libmain', 'libil2cpp', 'nativeloader', 'wrong elf', 'not found'))]
-          emit('Native crash details', bounded_lines(crash_lines[:24], limit=1800))
-          emit('Native loader details', bounded_lines([
-              line for line in log_lines if any(term in line.lower() for term in (
-                  'nativeloader', 'dlopen', 'libunity', 'libmain', 'libil2cpp',
-                  'wrong elf', 'unsatisfiedlinkerror', 'library not found'))
-          ][-16:], limit=1800))
-          unity_crash = [line for line in log_lines if (
-              ' F DEBUG' in line or ' E CRASH' in line or 'UnityMain' in line or
-              'signal ' in line or 'backtrace:' in line or
-              ('com.deadsector.game' in line and 'lib/' in line))]
-          emit('Unity crash header', bounded_lines(unity_crash[:14], limit=1800))
-          emit('Unity crash backtrace', bounded_lines(unity_crash[-18:], limit=1800))
-
-          png = root / 'startup.png'
-          if png.exists():
-              result = subprocess.run(['python3', 'tools/png_stats.py', str(png), '--ascii'], capture_output=True, text=True)
-              if result.returncode == 0:
-                  data = json.loads(result.stdout)
-                  art = data.pop('ascii_art', [])
-                  # Sixteen full-width rows fit in one annotation while retaining the layout.
-                  indices = [round(i * (len(art) - 1) / 15) for i in range(16)] if art else []
-                  preview = '\n'.join(art[index] for index in indices)
-                  emit('Screenshot preview', json.dumps(data, sort_keys=True) + '\n' + preview)
-              else:
-                  emit('Screenshot error', result.stderr or result.stdout)
-          if png.exists() and shutil.which('tesseract'):
-              ocr = subprocess.run(['tesseract', str(png), 'stdout'], capture_output=True, text=True, timeout=30)
-              emit('Screenshot OCR', ocr.stdout or ocr.stderr or '(no text recognized)')
-          elif png.exists():
-              emit('Screenshot OCR', 'tesseract unavailable')
-          dialog_png = root / 'startup-with-dialog.png'
-          if dialog_png.exists() and shutil.which('tesseract'):
-              dialog_ocr = subprocess.run(['tesseract', str(dialog_png), 'stdout'], capture_output=True, text=True, timeout=30)
-              emit('Fullscreen dialog OCR', dialog_ocr.stdout or dialog_ocr.stderr or '(no text recognized)')
-
-          launch_lines = []
-          for name in ('launch.txt', 'resolved-activity.txt', 'dismiss.txt', 'window-before-dismiss.txt', 'window-after-dismiss.txt', 'activity.txt', 'window.txt'):
-              for line in read(name).splitlines():
-                  lower = line.lower()
-                  if any(term in lower for term in ('com.deadsector', 'unityplayeractivity', 'status:', 'starting:', 'displayed ', 'topresumedactivity', 'mcurrentfocus', 'mfocusedapp', 'visibleactivityprocess')):
-                      launch_lines.append(name + ': ' + line)
-          emit('Launch and window state', bounded_lines(launch_lines[-24:]))
-          PY
+        run: python3 tools/inspect_emulator_artifacts.py diagnostics
+      - name: Upload inspection report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: DEAD-SECTOR-Emulator-Inspection
+          path: inspection/
+          if-no-files-found: warn
+          retention-days: 14
