@@ -139,7 +139,7 @@ interaction_lines = []
 for path in sorted(ROOT.glob("interaction-*.txt")):
     interaction_lines.append("--- " + path.name + " ---")
     interaction_lines.append(bounded(path.read_text(errors="replace").splitlines(), limit=1800))
-for pattern in ("input-*.txt", "save-*.status.txt", "save-*.error.txt"):
+for pattern in ("input-*.txt", "save-*.status.txt", "save-*.error.txt", "boot-*.txt"):
     for path in sorted(ROOT.glob(pattern)):
         interaction_lines.append("--- " + path.name + " ---")
         interaction_lines.append(bounded(path.read_text(errors="replace").splitlines(), limit=800))
@@ -353,6 +353,7 @@ write("overlay-evidence.txt", "\n".join(overlay_evidence) + "\n")
 # needed to classify startup and the overlay ahead of optional ASCII art.
 emit("Overlay and dismissal evidence", "\n".join(overlay_evidence))
 emit("Diagnosis summary", summary + "\n" + "\n".join(classification_lines))
+emit("APK and device ABI", bounded([read("apk-native-contents.txt"), read("device-abi.txt"), read("package-path.txt")], limit=3000))
 emit("Gameplay interaction evidence", interaction_evidence)
 emit("Screenshot OCR", bounded(ocr_report, limit=3000))
 emit("Unity initialization", bounded(startup_lines + engine_lines, limit=3000))
@@ -360,6 +361,5 @@ emit("Unity initialization errors", bounded(unity_error_lines, limit=3000))
 emit("App exceptions and native crashes", bounded(java_crash_lines + app_crash_lines, limit=3000))
 emit("Process monitor", process_monitor + "\n" + read("app-pid.txt"))
 emit("Activity and process lifecycle", bounded(activity_lines, limit=3000))
-emit("APK and device ABI", bounded([read("apk-native-contents.txt"), read("device-abi.txt"), read("package-path.txt")], limit=3000))
 emit("Screenshot pixels and ASCII", bounded(screenshot_report, limit=3000))
 print("::notice title=Inspection complete::Reports written to inspection/; original diagnostics remain in DEAD-SECTOR-Emulator-Diagnostics.")
