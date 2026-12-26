@@ -11,7 +11,7 @@ from pathlib import Path
 PATTERN = re.compile(
     r"error CS\d+|error:|Build failed|Test run failed|Run failure|Exception|Failed to|"
     r"Assertion failed|Assert\..*failed|Assembly.*error|asmdef|link\.xml|license|"
-    r"Licensing::|Shader|native extension|not found|Unknown argument|invalid|unsupported|"
+    r"Licensing::|Shader.*(?:error|failed|missing|not found|unsupported)|native extension|not found|Unknown argument|invalid|unsupported|"
     r"fatal|curl:|wget:|tar:|chmod:|No such file|Permission denied|"
     r"Process completed with exit code [1-9]|Unexpected exit code",
     re.IGNORECASE,
@@ -112,9 +112,12 @@ def main() -> int:
                         chosen.append(first[index])
                     if index < len(last):
                         chosen.append(last[index])
-            else:
-                # A launcher can fail before Unity starts. Preserve a bounded tail.
+            elif path.suffix.lower() != ".xml":
+                # A launcher can fail before Unity starts. Preserve a bounded
+                # tail for logs, but never dump passing XML result files.
                 chosen = list(enumerate(lines[-20:], max(1, len(lines) - 19)))
+            else:
+                chosen = []
             group: list[str] = xml_failures(path, text) if path.suffix.lower() == ".xml" else []
             seen: set[int] = set()
             for number, line in chosen:
